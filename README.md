@@ -367,8 +367,6 @@ with file:line specifics** — this section is a summary, not the full picture:
   GraphQL endpoint.
 - The chat/incident-management integration structs in the Rust crate build correct payloads
   but never send them, and are not exposed to Python.
-- `python/pyblastradius/config.py` (the `blastradius.yml` config-file loader — 257 lines) has
-  zero automated test coverage.
 
 **Fixed in the 2026-10-11 error sweep**: `python/pyblastradius/integrations.py` referenced `Graph`
 in its type annotations without importing it (`F821`). Because `pyblastradius/__init__.py`
