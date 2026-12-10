@@ -1,7 +1,7 @@
 # Security Vulnerability Audit - PyBlastRadius
 
 **Audit Date:** 2026-10-27
-**Repository:** /Users/georgimullassery/Desktop/Projects/PyBlastRadius
+**Repository:** https://github.com/Mullassery/PyBlastRadius
 **Total Findings:** 1
 
 ## Summary

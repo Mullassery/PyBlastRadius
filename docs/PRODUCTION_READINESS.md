@@ -1,6 +1,6 @@
 # Production Readiness Assessment: PyBlastRadius
 
-**Repository:** /Users/georgimullassery/Desktop/Projects/PyBlastRadius
+**Repository:** https://github.com/Mullassery/PyBlastRadius
 **Assessment Date:** 2026-10-27T06:21:14Z
 **Assessment Type:** Read-only audit (no source code modifications)
 

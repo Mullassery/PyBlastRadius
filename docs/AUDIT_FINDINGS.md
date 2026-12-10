@@ -1,7 +1,7 @@
 # PyBlastRadius - Systems Design Audit
 
 **Audit Date:** 2026-10-26  
-**Repository Path:** /Users/georgimullassery/Desktop/Projects/PyBlastRadius  
+**Repository Path:** https://github.com/Mullassery/PyBlastRadius  
 **Type:** Read-only systems design audit  
 
 ## 1. Overview
