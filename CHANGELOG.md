@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-10
+
 ### Added
 - End-to-end REST API workflow tests covering scan, graph load, analyze,
   analysis lookup, criticality, and OpenAPI endpoints.
 - Enforced a 70% Python coverage floor (verified baseline: 74%).
+
+### Fixed
+
+- The `pyblastradius` command no longer crashes on a plain install: `rich`, which the CLI imports, is now a base dependency instead of only in the `cli` and `all` extras.
 
 ## [0.4.3] - 2026-10-18
 
