@@ -13,7 +13,8 @@ the other tools in both directions:
   far a failure there reaches (``BLAST.IMPACT``: blast-radius score,
   criticality, impacted nodes as ``downstream`` relations). A team report
   can then rank the same finding higher on a critical table than on a leaf.
-  Single points of failure are reported as ``BLAST.SINGLE_POINT_OF_FAILURE``.
+  Each impact says which nodes it is the *only* input of (a single point
+  of failure for them).
 
 It reads PAIF documents, or PyTaskWireCheck's merged report (which has the
 same ``findings`` list). It never changes another tool's severity: impact is
@@ -241,6 +242,14 @@ def assess(
         rid = next((i for i in ids if i.startswith("dataset:")), ids[0])
         result = BlastRadiusAnalyzer.analyze(graph, node.id, max_depth=max_depth)
         crit = CriticalityScorer.score_node(graph, node.id)
+        # Nodes this one is the *only* input of: if it fails they have no
+        # other source. (The engine's is_single_point_of_failure flag means
+        # the opposite - "this node has exactly one input" - so it is not used.)
+        sole_input_of = sorted(
+            _paif_id(nodes[nid])
+            for nid in graph.neighbors(node.id)
+            if nid in nodes and len(graph.predecessors(nid)) == 1
+        )
         blast, criticality = result.blast_radius_score / 100.0, crit.criticality_score / 100.0
         impacted = [
             (nid, distance)
@@ -263,12 +272,14 @@ def assess(
             rid,
             f"A failure at {node.name} reaches {result.total_impacted} node(s) "
             f"(blast radius {blast:.0%}, criticality {criticality:.0%}); "
-            f"{len(entry['fingerprints'])} finding(s) from {', '.join(sorted(entry['tools']))} sit here",
+            + (f"it is the only input of {len(sole_input_of)} of them; " if sole_input_of else "")
+            + f"{len(entry['fingerprints'])} finding(s) from {', '.join(sorted(entry['tools']))} sit here",
             evidence={
                 "node": node.name,
                 "blast_radius_score": round(blast, 4),
                 "criticality": round(criticality, 4),
-                "single_point_of_failure": bool(crit.is_single_point_of_failure),
+                "single_point_of_failure": bool(sole_input_of),
+                "sole_input_of": sole_input_of[:50],
                 "total_impacted": result.total_impacted,
                 "critical_paths": result.critical_path_count,
                 "downstream_count": crit.downstream_count,
@@ -281,33 +292,6 @@ def assess(
             "the impacted nodes are listed as downstream relations.",
             related=related,
             discriminator="impact",
-        )
-    for score in CriticalityScorer.get_single_points_of_failure(graph):
-        node = nodes.get(score.node_id)
-        if node is None:
-            continue
-        spof_id = next(
-            (
-                min(e["ids"], key=lambda i: not i.startswith("dataset:"))
-                for e in by_node.values()
-                if e["node"].id == node.id
-            ),
-            _paif_id(node),
-        )
-        doc.add(
-            "BLAST.SINGLE_POINT_OF_FAILURE",
-            "medium",
-            "blast_radius",
-            spof_id,
-            f"{node.name} is a single point of failure: {score.downstream_count} node(s) depend on it "
-            "with no alternative path",
-            evidence={
-                "criticality": round(score.criticality_score / 100.0, 4),
-                "downstream_count": score.downstream_count,
-                "upstream_count": score.upstream_count,
-            },
-            recommendation="Add redundancy, a fallback source, or an alert with a short recovery runbook.",
-            discriminator="spof",
         )
     doc.provenance["matched_resources"] = sum(len(e["ids"]) for e in by_node.values())
     doc.provenance["unmatched_resources"] = sorted(unmatched)[:200]

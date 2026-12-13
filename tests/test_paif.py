@@ -88,7 +88,7 @@ def test_assess_reports_one_impact_per_node_across_tools():
     assert downstream == {"dataset:orders", "dbt.exposure:revenue"}
     assert {"id": "dbt.model:stg_orders", "relation": "same_as"} in stg["related_resources"]
     # impact is evidence, never a verdict on other tools' findings
-    assert all(f["severity"] in ("info", "medium") for f in doc["findings"])
+    assert all(f["severity"] == "info" for f in doc["findings"])
 
 
 def test_assess_reuses_scanned_nodes(tmp_path):
@@ -130,10 +130,15 @@ def test_cli_assess_and_paif_discovery(tmp_path):
     doc = json.loads(out.read_text())
     _validate(doc)
     assert doc["tool"]["name"] == "PyBlastRadius"
-    assert any(f["rule_id"] == "BLAST.SINGLE_POINT_OF_FAILURE" for f in doc["findings"])
+    stg = next(f for f in doc["findings"] if f["resource"]["id"] == "dataset:stg_orders")
+    # stg_orders is the only input of orders: a single point of failure for it
+    assert stg["evidence"]["sole_input_of"] == ["dataset:orders"]
+    assert stg["evidence"]["single_point_of_failure"] is True
+    assert "only input of 1" in stg["message"]
+    assert all(f["rule_id"] == "BLAST.IMPACT" for f in doc["findings"])
     assert (
         runner.invoke(
-            cli, ["assess", "--findings", str(inbox), "--output", str(out), "--fail-on", "medium"]
+            cli, ["assess", "--findings", str(inbox), "--output", str(out), "--fail-on", "info"]
         ).exit_code
         == 1
     )
