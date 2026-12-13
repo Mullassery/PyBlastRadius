@@ -88,6 +88,8 @@ class UriParser:
                 path=params.get("path", "."),
                 recursive=params.get("recursive", "true").lower() == "true",
             )
+        elif scheme == "paif":
+            return PaifDiscoverer(path=params.get("path", "."))
         elif scheme == "local":
             return LocalDiscoverer(
                 path=params.get("path", "."),
@@ -95,6 +97,18 @@ class UriParser:
             )
         else:
             raise ValueError(f"Unknown discovery scheme: {scheme}")
+
+
+class PaifDiscoverer(Discoverer):
+    """Build graph edges from lineage relations in other tools' PAIF findings."""
+
+    def __init__(self, path: str = "."):
+        self.path = path
+
+    def discover(self) -> Graph:
+        from .paif_bridge import graph_from_findings, load_findings
+
+        return graph_from_findings(load_findings([self.path]))
 
 
 class LocalDiscoverer(Discoverer):
@@ -268,17 +282,14 @@ def criticality(graph_file: str, limit: int, format: str):
         # Score (real Rust engine, via pyblastradius._core). score_all()
         # already returns results sorted by criticality_score descending.
         #
-        # NOTE: despite its Rust doc comment claiming a "0-100" scale,
-        # CriticalityScore.criticality_score is actually computed on a 0-1
-        # scale (see src/analysis/criticality.rs: the weighted components
-        # are summed then divided by 100.0). Treat it as already-normalized
-        # here - do not divide by 100 again.
+        # The Rust engine scores 0-100 (src/analysis/criticality.rs); the CLI
+        # and API present 0-1, like blast_radius_score and the alert config.
         scores = CriticalityScorer.score_all(graph)[:limit]
 
         # Output
         if format == "json":
             data = [
-                {"service": s.node_name, "score": s.criticality_score}
+                {"service": s.node_name, "score": s.criticality_score / 100.0}
                 for s in scores
             ]
             click.echo(json.dumps(data, indent=2))
@@ -291,8 +302,8 @@ def criticality(graph_file: str, limit: int, format: str):
             for s in scores:
                 table.add_row(
                     s.node_name,
-                    f"{s.criticality_score:.1%}",
-                    get_risk_level(s.criticality_score),
+                    f"{s.criticality_score / 100.0:.1%}",
+                    get_risk_level(s.criticality_score / 100.0),
                 )
 
             console.print(table)
@@ -385,6 +396,72 @@ def visualize(graph_file: str, output: str, format: str):
     except Exception as e:
         console.print(f"❌ Error: {e!s}", style="red")
         sys.exit(1)
+
+
+@cli.command()
+@click.option(
+    "--graph",
+    "graph_file",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="Graph from `pyblastradius scan` (default: build it from the findings' lineage)",
+)
+@click.option(
+    "--findings",
+    "findings",
+    multiple=True,
+    required=True,
+    help="PAIF document, PyTaskWireCheck merged report, or a directory of *.paif.json (repeatable)",
+)
+@click.option("--max-depth", "-d", default=3, type=int, help="Max cascade depth")
+@click.option("--output", "-o", default=None, help="PAIF output path (default: stdout)")
+@click.option(
+    "--fail-on",
+    type=click.Choice(["critical", "high", "medium", "low", "info", "never"]),
+    default="never",
+    show_default=True,
+    help="Exit 1 when a finding is at least this severe",
+)
+def assess(graph_file, findings, max_depth, output, fail_on):
+    """Blast radius of every resource other tools reported on, as PAIF.
+
+    Reads the other tools' PAIF findings, matches each resource to a graph
+    node, and reports how far a failure there reaches (BLAST.IMPACT), plus
+    single points of failure. Exit codes: 0 ok, 1 --fail-on reached,
+    2 unreadable input.
+    """
+    from ._paif import SEVERITIES, otel_span
+    from .paif_bridge import FindingsError, graph_from_findings, load_findings
+    from .paif_bridge import assess as run_assess
+
+    try:
+        docs = load_findings(findings)
+        base = None
+        if graph_file:
+            with open(graph_file) as f:
+                base = Graph.from_json(f.read())
+        graph = graph_from_findings(docs, into=base)
+    except (FindingsError, OSError, ValueError) as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(2)
+    inputs = [str(p) for p in findings] + ([graph_file] if graph_file else [])
+    doc = run_assess(graph, docs, max_depth=max_depth, command=["pyblastradius", *sys.argv[1:]], inputs=inputs)
+    with otel_span("pyblastradius.assess", doc):
+        pass
+    try:
+        doc.write(output)
+    except OSError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(2)
+    click.echo(
+        f"{len(doc.findings)} finding(s); {doc.provenance['matched_resources']} resource(s) matched to "
+        f"graph nodes, {len(doc.provenance['unmatched_resources'])} not in the graph",
+        err=True,
+    )
+    if fail_on != "never":
+        limit = SEVERITIES.index(fail_on)
+        if any(SEVERITIES.index(f["severity"]) <= limit for f in doc.findings):
+            sys.exit(1)
 
 
 def get_risk_level(score: float) -> str:

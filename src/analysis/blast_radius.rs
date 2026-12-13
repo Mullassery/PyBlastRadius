@@ -124,9 +124,11 @@ impl BlastRadiusAnalyzer {
         let tertiary_score = (tertiary.len() as f32) * 0.2;
         let criticality_score = source_node.properties.criticality * 0.1;
 
-        // Normalize to 0-100
+        // Scale to 0-100: each raw point is 10 score points, so ten directly
+        // impacted nodes (raw 4.0) score 40 and the score saturates at 100.
+        // (It used to divide by 10, which put three impacted nodes at 0.12.)
         let raw_score = direct_score + indirect_score + tertiary_score + criticality_score;
-        let normalized = (raw_score / 10.0).min(100.0);
+        let normalized = (raw_score * 10.0).min(100.0);
 
         Ok(normalized)
     }
@@ -176,6 +178,39 @@ mod tests {
 
         assert!(result.blast_radius_score > 0.0);
         assert!(!result.directly_impacted.is_empty());
+    }
+
+    #[test]
+    fn test_score_is_on_a_0_to_100_scale() {
+        // One direct + one indirect node: raw 0.4 + 0.3 + criticality * 0.1,
+        // so the score is 7-8 of 100, not 0.07 (the old raw / 10).
+        let mut graph = Graph::new();
+        let api = graph.add_node(Node::service("api")).unwrap();
+        let auth = graph.add_node(Node::service("auth")).unwrap();
+        let db = graph.add_node(Node::database("db")).unwrap();
+        graph
+            .add_edge(Edge::new(EdgeType::Calls, api, auth))
+            .unwrap();
+        graph
+            .add_edge(Edge::new(EdgeType::Queries, auth, db))
+            .unwrap();
+
+        let score = BlastRadiusAnalyzer::analyze(&graph, api)
+            .unwrap()
+            .blast_radius_score;
+        assert!((7.0..=8.0).contains(&score), "score {score}");
+
+        // Saturates at 100 for very wide graphs.
+        let mut wide = Graph::new();
+        let hub = wide.add_node(Node::service("hub")).unwrap();
+        for i in 0..400 {
+            let n = wide.add_node(Node::service(&format!("s{i}"))).unwrap();
+            wide.add_edge(Edge::new(EdgeType::Calls, hub, n)).unwrap();
+        }
+        let wide_score = BlastRadiusAnalyzer::analyze(&wide, hub)
+            .unwrap()
+            .blast_radius_score;
+        assert!((wide_score - 100.0).abs() < f32::EPSILON);
     }
 
     #[test]

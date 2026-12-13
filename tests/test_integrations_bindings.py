@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import ClassVar
 
 import pytest
 
@@ -12,9 +13,9 @@ from pyblastradius import PagerDutyIntegration, SlackIntegration
 
 
 class _Handler(BaseHTTPRequestHandler):
-    calls: list[tuple[str, str]] = []
+    calls: ClassVar[list[tuple[str, str]]] = []
 
-    def do_POST(self):  # noqa: N802 - BaseHTTPRequestHandler API
+    def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(length).decode("utf-8")
         type(self).calls.append((self.path, body))

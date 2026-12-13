@@ -262,7 +262,7 @@ async def analyze(request: AnalysisRequest, _: str = Security(require_api_key)):
         analysis_id = f"analysis-{secrets.token_hex(8)}"
         analysis_cache[analysis_id] = {
             "service": request.service,
-            "blast_radius_score": result.blast_radius_score,
+            "blast_radius_score": result.blast_radius_score / 100.0,
             "directly_impacted": names(result.directly_impacted),
             "indirectly_impacted": names(result.indirectly_impacted),
             "tertiary_impacted": names(result.tertiary_impacted),
@@ -309,14 +309,14 @@ async def criticality(request: CriticalityRequest, _: str = Security(require_api
             raise ValueError("No graph loaded. Run /api/v1/scan or /api/v1/graphs/load first.")
 
         # Real Rust engine (pyblastradius._core.CriticalityScorer). Already
-        # sorted by criticality_score descending; criticality_score is a
-        # 0-1 value despite its Rust doc comment saying "0-100".
+        # sorted by criticality_score descending. The engine scores 0-100;
+        # the API presents 0-1, like blast_radius_score.
         scores = CriticalityScorer.score_all(graph_cache)[: request.limit]
 
         return {
             "count": len(scores),
             "services": [
-                {"service": s.node_name, "score": s.criticality_score}
+                {"service": s.node_name, "score": s.criticality_score / 100.0}
                 for s in scores
             ],
         }

@@ -12,8 +12,6 @@ pyblastradius.OtelDiscoverer), not the old stubs.
 
 import time
 
-import pytest
-
 import pyblastradius as pbr
 
 

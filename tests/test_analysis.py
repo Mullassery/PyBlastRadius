@@ -54,7 +54,7 @@ def test_blast_radius_analyzer_rejects_invalid_node_id(sample_graph):
 
 
 def test_criticality_scorer_flags_single_point_of_failure(sample_graph):
-    graph, ids = sample_graph
+    graph, _ids = sample_graph
     scores = pbr.CriticalityScorer.score_all(graph)
 
     by_name = {s.node_name: s for s in scores}
