@@ -66,12 +66,21 @@ class UriParser:
                 backend=params.get("backend", "local"),
             )
         elif scheme == "airflow":
+            dag_folder = params.get("dag_folder", params.get("path", "dags"))
+            # The parser treats a missing folder as "no DAGs" (auto-discovery
+            # relies on that); an explicit airflow:// source with a wrong
+            # path must say so instead of reporting an empty graph.
+            if not Path(dag_folder).is_dir():
+                raise FileNotFoundError(
+                    f"DAG folder {dag_folder!r} does not exist; pass "
+                    "airflow://dag_folder=/path/to/dags"
+                )
             return AirflowDiscoverer(
                 # Airflow discovery parses DAG Python files on disk, not a
                 # live REST API, so `dag_folder` (alias `path`) is the real
                 # input. `host`/`port` are still accepted for backward
                 # compatibility with old URIs/configs but have no effect.
-                dag_folder=params.get("dag_folder", params.get("path", "dags")),
+                dag_folder=dag_folder,
                 host=params.get("host"),
                 port=int(params["port"]) if params.get("port") else None,
             )
