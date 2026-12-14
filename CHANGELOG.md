@@ -7,16 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Added
+- `pyblastradius assess --findings DIR`: puts other tools' PAIF findings on graph nodes and
+  writes `BLAST.IMPACT` (how far a failure reaches, criticality, which nodes it is the only input
+  of). `paif://path=` builds graph edges from findings' lineage relations. Part of the Data Pipeline Reliability & Quality family: findings are written as PAIF 1.0, the family's shared format, and with `PAIF_OUTPUT_DIR` set a copy goes to the family's inbox, where PyTaskWireCheck merges them.
 - `scan` reads the other family tools' outputs: `dbt://`, `pyairflowtester://`,
   `pydependencycheck://`, `codeatlas://`, `pyapicheck://`, `pyperfguard://`
   (`pyblastradius.family_sources`). Nodes carry each tool's PAIF id, and the same resource from
   several sources is merged into one node (`merge_graphs`).
 
-### Changed
-- `scan` exits 2 when any named source fails, instead of 0; the graph is still written.
-
 ### Fixed
+- A release with no PyPI publishing method configured (no `PYPI_API_TOKEN` secret, no trusted
+  publisher) now fails, saying what is missing. Before, it passed green with nothing on PyPI.
+- An explicit `airflow://` source whose folder does not exist was scanned as an empty graph; it
+  is now reported.
 - Failures now travel the right way along dependency edges. `Calls`, `Queries`, `Consumes`,
   `Retrieves`, `Transforms` and `DependsOn` mean "source relies on target", so a failure at the
   target reaches the source; before, blast radius, simulation and criticality walked them from
@@ -24,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged. New `Graph.impacted()` / `Graph.impacted_by()`.
 - `is_single_point_of_failure` flags the node that is a dependent's only failure source (critical
   edge, no fallback), instead of the dependent.
+
+### Changed
+- `scan` exits 2 when any named source fails, instead of 0; the graph is still written.
 
 ## [0.4.5] - 2026-12-10
 
