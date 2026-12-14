@@ -210,7 +210,7 @@ mod tests {
         let mut wide = Graph::new();
         let hub = wide.add_node(Node::service("hub")).unwrap();
         for i in 0..400 {
-            let n = wide.add_node(Node::service(&format!("s{i}"))).unwrap();
+            let n = wide.add_node(Node::service(format!("s{i}"))).unwrap();
             // every service calls the hub, so a hub failure reaches all of them
             wide.add_edge(Edge::new(EdgeType::Calls, n, hub)).unwrap();
         }
