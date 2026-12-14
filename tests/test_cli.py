@@ -179,8 +179,9 @@ def test_scan_rejects_unknown_scheme_without_crashing(tmp_path):
     result = CliRunner().invoke(
         cli, ["scan", "not-a-uri", "--output", str(output)]
     )
-    # The command reports the bad source and still writes an (empty) graph.
-    assert result.exit_code == 0, result.output
+    # The command reports the bad source, still writes an (empty) graph,
+    # and exits 2 so CI does not take a partial graph for a full one.
+    assert result.exit_code == 2, result.output
     assert output.exists()
     assert "not-a-uri" in result.output
 

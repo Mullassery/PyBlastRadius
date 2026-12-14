@@ -1,0 +1,162 @@
+[
+  {
+    "schema_version": 1,
+    "tool": {
+      "name": "pyperfguard",
+      "version": "0.2.0"
+    },
+    "benchmark_id": "example-sleep",
+    "description": "Example workload; replace with your own command.",
+    "command": [
+      "python3",
+      "-c",
+      "import time; time.sleep(0.08)"
+    ],
+    "cwd": "/work/perf",
+    "requested_metrics": [
+      "wall_time",
+      "peak_rss",
+      "cpu_time"
+    ],
+    "revision": {},
+    "environment": {
+      "os": "macos",
+      "arch": "aarch64",
+      "cpu_count": 10
+    },
+    "started_at": "2026-12-14T05:44:03.969886Z",
+    "finished_at": "2026-12-14T05:44:04.589643Z",
+    "status": "completed",
+    "warmups_requested": 1,
+    "repetitions_requested": 5,
+    "observations": [
+      {
+        "index": 0,
+        "phase": "warmup",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 101.825416,
+        "cpu_time_ms": 14.672,
+        "peak_rss_bytes": 8732672,
+        "cpu_utilization_pct": 14.408976242237989
+      },
+      {
+        "index": 1,
+        "phase": "measured",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 106.848,
+        "cpu_time_ms": 18.093,
+        "peak_rss_bytes": 8732672,
+        "cpu_utilization_pct": 16.933400718778078
+      },
+      {
+        "index": 2,
+        "phase": "measured",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 103.150541,
+        "cpu_time_ms": 15.904,
+        "peak_rss_bytes": 8732672,
+        "cpu_utilization_pct": 15.418241965400838
+      },
+      {
+        "index": 3,
+        "phase": "measured",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 100.29808299999999,
+        "cpu_time_ms": 14.746,
+        "peak_rss_bytes": 8765440,
+        "cpu_utilization_pct": 14.702175314756516
+      },
+      {
+        "index": 4,
+        "phase": "measured",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 103.05075,
+        "cpu_time_ms": 15.166999999999998,
+        "peak_rss_bytes": 8716288,
+        "cpu_utilization_pct": 14.717990892836779
+      },
+      {
+        "index": 5,
+        "phase": "measured",
+        "status": "ok",
+        "success": true,
+        "exit_code": 0,
+        "wall_time_ms": 104.094875,
+        "cpu_time_ms": 15.778,
+        "peak_rss_bytes": 8765440,
+        "cpu_utilization_pct": 15.157326429375125
+      }
+    ],
+    "errors": [],
+    "summary": {
+      "successful": 5,
+      "failed": 0,
+      "metrics": {
+        "cpu_time": {
+          "unit": "ms",
+          "method": "getrusage(ru_utime + ru_stime) via wait4",
+          "summary": {
+            "n": 5,
+            "mean": 15.9376,
+            "median": 15.778,
+            "min": 14.746,
+            "max": 18.093,
+            "std_dev": 1.2928732729854076,
+            "p90": 17.2174,
+            "iqr": 0.7370000000000019,
+            "cv": 0.081120951271547,
+            "outliers": [
+              18.093
+            ]
+          }
+        },
+        "peak_rss": {
+          "unit": "bytes",
+          "method": "getrusage(ru_maxrss) via wait4; bytes on macOS",
+          "summary": {
+            "n": 5,
+            "mean": 8742502.4,
+            "median": 8732672.0,
+            "min": 8716288.0,
+            "max": 8765440.0,
+            "std_dev": 21981.442646013933,
+            "p90": 8765440.0,
+            "iqr": 32768.0,
+            "cv": 0.0025143193150297485,
+            "outliers": []
+          }
+        },
+        "wall_time": {
+          "unit": "ms",
+          "method": "monotonic clock around child wait (Instant)",
+          "summary": {
+            "n": 5,
+            "mean": 103.48844979999998,
+            "median": 103.150541,
+            "min": 100.29808299999999,
+            "max": 106.848,
+            "std_dev": 2.3525801187257604,
+            "p90": 105.74675,
+            "iqr": 1.0441250000000082,
+            "cv": 0.022732779583347868,
+            "outliers": [
+              100.29808299999999,
+              106.848
+            ]
+          }
+        }
+      }
+    },
+    "resource": "airflow.dag:orders_daily"
+  }
+]

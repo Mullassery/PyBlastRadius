@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scan` reads the other family tools' outputs: `dbt://`, `pyairflowtester://`,
+  `pydependencycheck://`, `codeatlas://`, `pyapicheck://`, `pyperfguard://`
+  (`pyblastradius.family_sources`). Nodes carry each tool's PAIF id, and the same resource from
+  several sources is merged into one node (`merge_graphs`).
+
+### Changed
+- `scan` exits 2 when any named source fails, instead of 0; the graph is still written.
+
 ### Fixed
 - Failures now travel the right way along dependency edges. `Calls`, `Queries`, `Consumes`,
   `Retrieves`, `Transforms` and `DependsOn` mean "source relies on target", so a failure at the

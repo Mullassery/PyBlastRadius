@@ -1,0 +1,88 @@
+{
+  "format": "pypi-dependencies",
+  "version": "1.1",
+  "timestamp": "2026-12-14T08:20:11.392298",
+  "project": {
+    "name": "depproj",
+    "path": "/work/depproj",
+    "unparsed_files": [
+      "dags/bad.py"
+    ]
+  },
+  "dependencies": [
+    {
+      "name": "pyyaml",
+      "version": "==6.0.1",
+      "source": "requirements.txt",
+      "direct": true,
+      "dev": false,
+      "sources": [
+        "requirements.txt"
+      ],
+      "used_by": {
+        "files": [
+          "dags/orders.py"
+        ],
+        "dags": [
+          "orders_daily"
+        ]
+      }
+    },
+    {
+      "name": "requests",
+      "version": "==2.31.0",
+      "source": "requirements.txt",
+      "direct": true,
+      "dev": false,
+      "sources": [
+        "requirements.txt"
+      ],
+      "used_by": {
+        "files": [
+          "dags/orders.py",
+          "dags/util.py"
+        ],
+        "dags": [
+          "orders_daily"
+        ]
+      }
+    },
+    {
+      "name": "beautifulsoup4",
+      "version": "==4.12.0",
+      "source": "requirements.txt",
+      "direct": true,
+      "dev": false,
+      "sources": [
+        "requirements.txt"
+      ],
+      "used_by": {
+        "files": [
+          "dags/orders.py"
+        ],
+        "dags": [
+          "orders_daily"
+        ]
+      }
+    },
+    {
+      "name": "unusedpkg",
+      "version": "==1.0",
+      "source": "requirements.txt",
+      "direct": true,
+      "dev": false,
+      "sources": [
+        "requirements.txt"
+      ],
+      "used_by": {
+        "files": [],
+        "dags": []
+      }
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "direct": 4,
+    "transitive": 0
+  }
+}

@@ -45,6 +45,7 @@ Working today, backed by the real Rust engine (`pyblastradius._core`):
 - **Kubernetes discovery** — `KubernetesDiscoverer` (used by `pyblastradius scan kubernetes://manifests_dir=...`, `type: kubernetes` in `blastradius.yml`, and directly as `pyblastradius.KubernetesDiscoverer`) parses real Service/Deployment/StatefulSet/DaemonSet YAML manifests (`---`-separated multi-document files supported) and infers edges from container env var values that reference other discovered workload names. `kubeconfig`/`context` are accepted for interface compatibility but have no effect — there is no live-cluster API client, only local manifest parsing; `namespaces` is likewise accepted but not yet used to filter.
 - **OTLP trace discovery** — `OtelDiscoverer` (used by `pyblastradius scan otlp://endpoint=...`, `type: otlp` in `blastradius.yml`, and directly as `pyblastradius.OtelDiscoverer`) runs a real OTLP/gRPC trace *receiver* (the standard `TraceService.Export` RPC) bound to `endpoint`, collects whatever spans instrumented services actually push to it during the collection window, and builds edges from real cross-service parent/child span pairs with observed latency and error status. **This is a receiver you bind, not a client that connects to an existing collector** — `endpoint` must be a literal `ip:port` listen address (e.g. `"0.0.0.0:4317"`), and your services need to be configured to export to it.
 - **Airflow DAG discovery** — `AirflowDiscoverer` (used by `pyblastradius scan airflow://dag_folder=...`, `type: airflow` in `blastradius.yml`, and directly as `pyblastradius.AirflowDiscoverer`) parses Python DAG files on disk (`src/discovery/airflow.rs`) to extract DAGs, tasks, `>>`/`<<`/`set_downstream`/`set_upstream`/`chain(...)` dependencies, and external system references (`conn_id`/SQL tables). A DAG folder that does not exist is reported, not scanned as empty. This only maps DAGs into the graph so failures can be traced downstream; it does not check them. For DAG checks (catchup, retries, sensors, idempotency, secrets in code, `airflow.cfg`, and more) use [PyAirflowTester](../PyAirflowTester).
+- **Family tool outputs** — `scan` reads what the other Data Pipeline Reliability & Quality tools write, and joins the same resource from every source into one node (by PAIF id, or by type and name for nodes the Rust discoverers find). Each node carries the `paif_id` that tool uses in its findings, so `pyblastradius assess` puts those findings on it. See [Family tool outputs](#family-tool-outputs).
 
 Not yet implemented (present as scaffolding/placeholders, listed here so you don't spend time debugging them):
 
@@ -293,6 +294,30 @@ lineage = dbt.extract_column_lineage()
 always returns an empty graph and `get_quality_rules()`/
 `track_quality_incident()` return empty/hardcoded data, not real results
 from a live collector or StatGuardian instance.
+
+## Family tool outputs
+
+`pyblastradius scan` takes these sources next to `airflow://`, `terraform://` and the rest. All of them are files the tools write; PyBlastRadius only maps them into the graph and checks nothing.
+
+| Source | Produce it with | Nodes (PAIF id) | Edges |
+|---|---|---|---|
+| `dbt://manifest=PATH` (file, `target/` or project) | `dbt parse` / `dbt compile` | `dbt.model:`, `dbt.source:`, `dbt.seed:`, `dbt.snapshot:`, `dbt.exposure:` (the ids PyDBTGuard uses) | parent `Feeds` child |
+| `pyairflowtester://report=PATH` | `pyairflowtester scan --dags DIR --dbt DBT_PROJECT --format json` | `airflow.dag:`, `airflow.task:<dag>.<task>`, the dbt nodes each task's `--select` resolves to | `dbt run/build/seed/snapshot` task `Feeds` its models; `dbt test` task `DependsOn` them; DAG and task both ways |
+| `pydependencycheck://scan=PATH[,dev=true]` | `pydependencycheck scan PATH --format json` (format 1.1+) | `python.project:`, `pypi.package:`, `file:`, `airflow.dag:` | project, importing files and DAGs `DependsOn` the package |
+| `codeatlas://analysis=PATH[,symbols=true]` | CodeAtlas `analysis.json` | `code.component:`, `file:` (`code.symbol:` with `symbols=true`) | caller component `Calls` callee; component `DependsOn` its files |
+| `pyapicheck://inventory=PATH[,service=NAME]` | `pyapicheck discover SPEC --json` | `api:<title>`, `api.endpoint:<METHOD> <path>` tagged with auth, sensitive-field count and risk | API `DependsOn` each endpoint; `service=NAME` joins the API to a discovered service of that name |
+| `pyperfguard://results=PATH` | `pyperfguard run --json` (benchmarks with `resource =`) | `benchmark:<id>` and the resource it measures | the resource `DependsOn` its benchmark |
+
+```bash
+pyblastradius scan \
+  dbt://manifest=dbt/target \
+  pyairflowtester://report=af.json airflow://dag_folder=dags \
+  pydependencycheck://scan=deps.json \
+  -o graph.json
+pyblastradius analyze graph.json --service pyyaml   # the DAG that imports it, and every model that DAG builds
+```
+
+A source that is missing or the wrong shape is reported with the command that produces it, and `scan` exits 2 (the graph is still written from the other sources). File paths join across tools only when the tools ran from the same root.
 
 ## Integrations
 

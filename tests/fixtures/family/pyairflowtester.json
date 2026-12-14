@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-14T05:43:45.806022",
+  "total_violations": 7,
+  "violations": [
+    {
+      "rule_id": "AFW006",
+      "severity": "high",
+      "affected_resource": "orders_dag.py",
+      "message": "catchup=True enabled without backfill strategy",
+      "remediation": "Add backfill logic or set catchup=False for production"
+    },
+    {
+      "rule_id": "AFW007",
+      "severity": "medium",
+      "affected_resource": "orders_dag.py",
+      "message": "Tasks using default pool (limited to 128 slots)",
+      "remediation": "Create dedicated pool for this DAG or set explicit pool"
+    },
+    {
+      "rule_id": "AFW016",
+      "severity": "high",
+      "affected_resource": "orders_dag.py",
+      "message": "datetime.now() makes the task depend on when it runs: a retry or backfill processes a different slice of data",
+      "remediation": "Use the run's logical interval ({{ data_interval_start }}/{{ data_interval_end }}, or context['data_interval_start']) so reruns are idempotent and late data lands in the right window.",
+      "line": 11
+    },
+    {
+      "rule_id": "AFW017",
+      "severity": "high",
+      "affected_resource": "orders_dag.py",
+      "message": "start_date uses datetime.now(), so the schedule moves every time the DAG is parsed",
+      "remediation": "Use a fixed date, e.g. pendulum.datetime(2026, 1, 1, tz='UTC').",
+      "line": 17
+    },
+    {
+      "rule_id": "AFW018",
+      "severity": "medium",
+      "affected_resource": "orders_dag.py",
+      "message": "catchup=True with no max_active_runs: re-enabling or backfilling the DAG starts every missed interval at once",
+      "remediation": "Set max_active_runs (often 1 for incremental loads, so windows are applied in order).",
+      "line": 17
+    },
+    {
+      "rule_id": "AFW019",
+      "severity": "high",
+      "affected_resource": "orders_dag.py",
+      "message": "Task logs include personal data (email); Airflow keeps task logs outside your data retention and erasure processes",
+      "remediation": "Log counts or hashed ids instead of values.",
+      "line": 13,
+      "personal_fields": [
+        "email"
+      ]
+    },
+    {
+      "rule_id": "AFW020",
+      "severity": "medium",
+      "affected_resource": "orders_dag.py",
+      "message": "XCom carries personal data (customer_email, email); XCom values sit in the metadata database until cleared",
+      "remediation": "Pass a reference (table, partition, object key) through XCom, not the values.",
+      "line": 14,
+      "personal_fields": [
+        "customer_email",
+        "email"
+      ]
+    }
+  ],
+  "dags_dir": "/work/fam/dags",
+  "dbt_tasks": [
+    {
+      "file": "orders_dag.py",
+      "dag_id": "orders_daily",
+      "task_id": "dbt",
+      "line": 19,
+      "verbs": [
+        "run"
+      ],
+      "selectors": [
+        "stg_orders+"
+      ],
+      "nodes": [
+        "dbt.model:customers",
+        "dbt.model:orders",
+        "dbt.model:stg_orders"
+      ]
+    },
+    {
+      "file": "orders_dag.py",
+      "dag_id": "orders_daily",
+      "task_id": "dbt_test",
+      "line": 21,
+      "verbs": [
+        "test"
+      ],
+      "selectors": [
+        "orders"
+      ],
+      "nodes": [
+        "dbt.model:orders"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,284 @@
+{
+  "source": "PyAPICheck/examples/sample-openapi.yaml",
+  "title": "Commerce API",
+  "api_version": "1.3.0",
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/customers",
+      "summary": "Create a customer",
+      "operation_id": "createCustomer",
+      "tags": [
+        "customers"
+      ],
+      "deprecated": false,
+      "authenticated": true,
+      "auth_schemes": [
+        "bearerAuth"
+      ],
+      "sensitive_fields": [
+        {
+          "name": "name",
+          "category": "pii",
+          "confidence": 0.55,
+          "location": "request"
+        },
+        {
+          "name": "email",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "request"
+        },
+        {
+          "name": "phone_number",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "request"
+        },
+        {
+          "name": "name",
+          "category": "pii",
+          "confidence": 0.55,
+          "location": "response"
+        },
+        {
+          "name": "email",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "response"
+        },
+        {
+          "name": "phone_number",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "response"
+        }
+      ],
+      "risk": {
+        "score": 15,
+        "level": "MEDIUM",
+        "factors": [
+          {
+            "id": "sensitive_data",
+            "description": "Endpoint handles fields classified as: pii",
+            "weight": 15,
+            "severity": "MEDIUM"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/customers/{id}",
+      "summary": "Get a customer by ID",
+      "operation_id": "getCustomer",
+      "tags": [
+        "customers"
+      ],
+      "deprecated": false,
+      "authenticated": true,
+      "auth_schemes": [
+        "bearerAuth"
+      ],
+      "sensitive_fields": [
+        {
+          "name": "name",
+          "category": "pii",
+          "confidence": 0.55,
+          "location": "response"
+        },
+        {
+          "name": "email",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "response"
+        },
+        {
+          "name": "phone_number",
+          "category": "pii",
+          "confidence": 0.85,
+          "location": "response"
+        }
+      ],
+      "risk": {
+        "score": 15,
+        "level": "MEDIUM",
+        "factors": [
+          {
+            "id": "sensitive_data",
+            "description": "Endpoint handles fields classified as: pii",
+            "weight": 15,
+            "severity": "MEDIUM"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "summary": "Health check",
+      "operation_id": "healthCheck",
+      "tags": [],
+      "deprecated": true,
+      "authenticated": true,
+      "auth_schemes": [
+        "bearerAuth"
+      ],
+      "sensitive_fields": [],
+      "risk": {
+        "score": 10,
+        "level": "LOW",
+        "factors": [
+          {
+            "id": "deprecated_still_live",
+            "description": "Endpoint is marked deprecated in the spec but still present",
+            "weight": 10,
+            "severity": "MEDIUM"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/orders/{id}",
+      "summary": "Get an order by ID",
+      "operation_id": "getOrder",
+      "tags": [
+        "orders"
+      ],
+      "deprecated": false,
+      "authenticated": true,
+      "auth_schemes": [
+        "bearerAuth"
+      ],
+      "sensitive_fields": [],
+      "risk": {
+        "score": 0,
+        "level": "LOW",
+        "factors": []
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payments",
+      "summary": "Charge a payment method",
+      "operation_id": "createPayment",
+      "tags": [
+        "payments"
+      ],
+      "deprecated": false,
+      "authenticated": true,
+      "auth_schemes": [
+        "bearerAuth"
+      ],
+      "sensitive_fields": [
+        {
+          "name": "card_number",
+          "category": "financial",
+          "confidence": 0.9,
+          "location": "request"
+        },
+        {
+          "name": "cvv",
+          "category": "financial",
+          "confidence": 0.9,
+          "location": "request"
+        }
+      ],
+      "risk": {
+        "score": 30,
+        "level": "MEDIUM",
+        "factors": [
+          {
+            "id": "sensitive_data",
+            "description": "Endpoint handles fields classified as: financial",
+            "weight": 30,
+            "severity": "HIGH"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/refunds",
+      "summary": "Issue a refund",
+      "operation_id": "createRefund",
+      "tags": [
+        "payments"
+      ],
+      "deprecated": false,
+      "authenticated": false,
+      "auth_schemes": [],
+      "sensitive_fields": [
+        {
+          "name": "account_number",
+          "category": "financial",
+          "confidence": 0.9,
+          "location": "request"
+        }
+      ],
+      "risk": {
+        "score": 90,
+        "level": "CRITICAL",
+        "factors": [
+          {
+            "id": "no_auth",
+            "description": "No authentication scheme declared for POST /api/v1/refunds",
+            "weight": 40,
+            "severity": "HIGH"
+          },
+          {
+            "id": "sensitive_data",
+            "description": "Endpoint handles fields classified as: financial",
+            "weight": 30,
+            "severity": "HIGH"
+          },
+          {
+            "id": "unauthenticated_sensitive_data",
+            "description": "Sensitive data is reachable without authentication",
+            "weight": 20,
+            "severity": "CRITICAL"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{id}",
+      "summary": "Delete a user",
+      "operation_id": null,
+      "tags": [
+        "users"
+      ],
+      "deprecated": false,
+      "authenticated": false,
+      "auth_schemes": [],
+      "sensitive_fields": [],
+      "risk": {
+        "score": 40,
+        "level": "HIGH",
+        "factors": [
+          {
+            "id": "no_auth",
+            "description": "No authentication scheme declared for DELETE /api/v1/users/{id}",
+            "weight": 40,
+            "severity": "HIGH"
+          }
+        ]
+      },
+      "openapi_status": "documented"
+    }
+  ],
+  "summary": {
+    "total_endpoints": 7,
+    "high_or_critical": 2,
+    "unauthenticated": 2,
+    "sensitive_endpoints": 4
+  }
+}

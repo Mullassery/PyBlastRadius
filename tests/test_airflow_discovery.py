@@ -139,3 +139,4 @@ def test_scan_reports_a_missing_dag_folder(tmp_path):
     # Reported, not passed off as an Airflow deployment with no DAGs.
     assert "does not exist" in result.output
     assert "no-such-dags" in result.output
+    assert result.exit_code == 2, result.output

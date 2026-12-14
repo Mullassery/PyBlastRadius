@@ -22,6 +22,8 @@ from . import (
     TerraformDiscoverer,
 )
 from .discovery import Discoverer
+from .family_sources import FAMILY_SCHEMES, merge_graphs
+from .family_sources import discoverer_for as family_discoverer
 
 console = Console()
 
@@ -99,13 +101,18 @@ class UriParser:
             )
         elif scheme == "paif":
             return PaifDiscoverer(path=params.get("path", "."))
+        elif scheme in FAMILY_SCHEMES:
+            return family_discoverer(scheme, params)
         elif scheme == "local":
             return LocalDiscoverer(
                 path=params.get("path", "."),
                 recursive=params.get("recursive", "true").lower() == "true",
             )
         else:
-            raise ValueError(f"Unknown discovery scheme: {scheme}")
+            known = ", ".join(
+                ["kubernetes", "terraform", "airflow", "otlp", "openlineage", "paif", "local", *FAMILY_SCHEMES]
+            )
+            raise ValueError(f"Unknown discovery scheme: {scheme} (known: {known})")
 
 
 class PaifDiscoverer(Discoverer):
@@ -164,7 +171,17 @@ def cli():
 @click.option("--output", "-o", default="blast-radius.json", help="Output file")
 @click.option("--verbose", "-v", is_flag=True, help="Verbose output")
 def scan(sources: tuple, output: str, verbose: bool):
-    """Discover dependencies from infrastructure"""
+    """Discover dependencies and write one merged graph.
+
+    SOURCES are URIs: kubernetes://, terraform://path=, airflow://dag_folder=,
+    otlp://, openlineage://path=, paif://path=, local://path=, and the
+    family tools' outputs: codeatlas://analysis=, pydependencycheck://scan=,
+    pyapicheck://inventory=[,service=NAME], pyairflowtester://report=,
+    dbt://manifest=, pyperfguard://results=. The same resource from several
+    sources becomes one node. Exits 2 if any source fails (the graph is still
+    written from the others).
+    """
+    failed: list[str] = []
     try:
         graph = Graph()
 
@@ -174,7 +191,10 @@ def scan(sources: tuple, output: str, verbose: bool):
             discoverer = LocalDiscoverer()
             graph = discoverer.discover()
         else:
-            # Explicit sources
+            # Explicit sources. The same resource seen by several sources
+            # (a dbt model in the manifest and in an Airflow task's selector)
+            # becomes one node; see family_sources.merge_graphs.
+            sub_graphs = []
             with Progress() as progress:
                 task = progress.add_task("[cyan]Discovering...", total=len(sources))
 
@@ -183,22 +203,31 @@ def scan(sources: tuple, output: str, verbose: bool):
                         scheme, params = UriParser.parse(source_uri)
                         discoverer = UriParser.create_discoverer(scheme, params)
                         sub_graph = discoverer.discover()
-                        graph.merge(sub_graph)
+                        sub_graphs.append(sub_graph)
 
                         if verbose:
                             console.print(f"  ✓ {scheme}: {sub_graph.node_count()} nodes")
                     except Exception as e:
+                        failed.append(source_uri)
                         console.print(f"  ✗ {source_uri}: {e!s}", style="red")
 
                     progress.advance(task)
+            graph = merge_graphs(sub_graphs)
 
         # Save graph
         with open(output, "w") as f:
             f.write(graph.to_json())
 
-        console.print(f"\n✅ Discovery complete: {graph.node_count()} nodes")
+        mark = "⚠️  Discovery incomplete" if failed else "✅ Discovery complete"
+        console.print(f"\n{mark}: {graph.node_count()} nodes")
         console.print(f"📁 Saved to: {output}")
         console.print(f"\n💡 Next: pyblastradius analyze {output}")
+        if failed:
+            console.print(
+                f"\n❌ {len(failed)} of {len(sources)} source(s) failed; the graph above is missing them",
+                style="red",
+            )
+            sys.exit(2)
 
     except Exception as e:
         console.print(f"\n❌ Error: {e!s}", style="red")

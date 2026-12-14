@@ -1,0 +1,132 @@
+{
+  "metadata": {
+    "generated_at": "2026-12-13T20:34:04.354870+00:00",
+    "source_tree_hash": "65d7b846d0cfaac22d6008697f2e84dbdffb218cdc9b28094372714befad3ad3",
+    "repo_name": "atlrepo",
+    "depth_level": 1,
+    "depth_cap": 3,
+    "file_coverage_summary": {
+      "total_files": 4,
+      "analyzed": 3,
+      "not_analyzed": 1,
+      "not_analyzed_by_reason": {
+        "other": 1
+      }
+    },
+    "tree_spec": {}
+  },
+  "description": "Architecture map of atlrepo.",
+  "files": {
+    "dags/job.py": {
+      "method_keys": [
+        "dags/job.py|dags.job.run"
+      ],
+      "content_hash": "7ead0963ba0b9848",
+      "module_hash": ""
+    },
+    "dags/orders_dag.py": {
+      "method_keys": [
+        "dags/orders_dag.py|dags.orders_dag.extract"
+      ],
+      "content_hash": "7e7b3d7c0eb90e9a",
+      "module_hash": ""
+    },
+    "lib/util.py": {
+      "method_keys": [
+        "lib/util.py|lib.util.load"
+      ],
+      "content_hash": "33aa550341d00ef6",
+      "module_hash": ""
+    }
+  },
+  "methods_index": {
+    "dags/job.py|dags.job.run": {
+      "file_path": "dags/job.py",
+      "qualified_name": "dags.job.run",
+      "start_line": 3,
+      "end_line": 4,
+      "type": "FUNCTION",
+      "content_hash": "d884a03cdd3000f9"
+    },
+    "dags/orders_dag.py|dags.orders_dag.extract": {
+      "file_path": "dags/orders_dag.py",
+      "qualified_name": "dags.orders_dag.extract",
+      "start_line": 10,
+      "end_line": 14,
+      "type": "FUNCTION",
+      "content_hash": "e612d012f69a34c4"
+    },
+    "lib/util.py|lib.util.load": {
+      "file_path": "lib/util.py",
+      "qualified_name": "lib.util.load",
+      "start_line": 1,
+      "end_line": 2,
+      "type": "FUNCTION",
+      "content_hash": "8e7d934bbe831892"
+    }
+  },
+  "components": [
+    {
+      "name": "dags",
+      "description": "Owns 2 symbols across 3 file(s).",
+      "file_methods": [
+        {
+          "file_path": "dags/job.py",
+          "methods": [
+            "dags.job.run"
+          ]
+        },
+        {
+          "file_path": "dags/orders_dag.py",
+          "methods": [
+            "dags.orders_dag.extract"
+          ]
+        }
+      ],
+      "component_id": "1",
+      "can_expand": false,
+      "components": [],
+      "components_relations": []
+    },
+    {
+      "name": "lib",
+      "description": "Owns 1 symbols across 1 file(s).",
+      "file_methods": [
+        {
+          "file_path": "lib/util.py",
+          "methods": [
+            "lib.util.load"
+          ]
+        }
+      ],
+      "component_id": "2",
+      "can_expand": false,
+      "components": [],
+      "components_relations": []
+    }
+  ],
+  "components_relations": [
+    {
+      "relation": "calls",
+      "src_name": "dags",
+      "dst_name": "lib",
+      "evidence": "",
+      "src_id": "1",
+      "dst_id": "2",
+      "is_static": true,
+      "all_edges": [
+        {
+          "source": "dags/job.py|dags.job.run",
+          "target": "lib/util.py|lib.util.load",
+          "call_sites": [
+            {
+              "line": 4,
+              "column": 12
+            }
+          ],
+          "description": ""
+        }
+      ]
+    }
+  ]
+}
