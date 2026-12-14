@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.0] - 2026-12-14
 
 ### Added
+- `pyblastradius family [--json] [--inbox DIR] [--no-probe]`: which tools of the Data Pipeline
+  Reliability & Quality family are installed (versions, what each covers, and any found on
+  `PATH` that cannot run), which pipeline phases none of them covers, and each tool's newest
+  report in the findings inbox. Every PAIF report carries the same view under
+  `provenance.family` (`PAIF_FAMILY=0` leaves it out).
 - `pyblastradius assess --findings DIR`: puts other tools' PAIF findings on graph nodes and
   writes `BLAST.IMPACT` (how far a failure reaches, criticality, which nodes it is the only input
   of). `paif://path=` builds graph edges from findings' lineage relations. Part of the Data Pipeline Reliability & Quality family: findings are written as PAIF 1.0, the family's shared format, and with `PAIF_OUTPUT_DIR` set a copy goes to the family's inbox, where PyTaskWireCheck merges them.
