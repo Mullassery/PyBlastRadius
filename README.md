@@ -73,18 +73,18 @@ pip install pyblastradius[server]
 
 ### CLI Usage
 
-`scan`'s `terraform://`, `kubernetes://`, and `otlp://` sources are all real
-(see Features above). `airflow://` still always produces an empty graph —
-no DAG parsing or Airflow API connection behind it yet. To analyze
-something real today with that, build a graph via the Python API below (or
-hand-write one and export it with `graph.to_json()`) and feed that JSON
-file into `analyze`/`criticality`/`simulate`.
+`scan`'s `terraform://`, `kubernetes://`, `otlp://` and `airflow://` sources
+are all real (see Features above). `airflow://` parses DAG files on disk; it
+does not connect to a running Airflow's API. You can also build a graph with
+the Python API below (or hand-write one and export it with
+`graph.to_json()`) and feed that JSON file into
+`analyze`/`criticality`/`simulate`.
 
 ```bash
-# terraform:// and kubernetes:// are both real
 pyblastradius scan \
   kubernetes://manifests_dir=./k8s \
-  terraform://path=./infrastructure
+  terraform://path=./infrastructure \
+  airflow://dag_folder=./dags
 
 # Analyze blast radius for a service (graph.json from Graph.to_json())
 pyblastradius analyze graph.json --service payment-service
@@ -350,12 +350,10 @@ sections above give the full detail on each. **See [docs/internal/ROADMAP_HONEST
 for the complete, bucketed list (built-and-tested / built-not-tested / CI-broken / not-built)
 with file:line specifics** — this section is a summary, not the full picture:
 
-- Dependency discovery (`pyblastradius scan` and the `*Discoverer` classes) always returns an
-  empty graph for the Airflow source — no DAG parsing or Airflow API connection is implemented
-  yet. Terraform, Kubernetes, and OTLP discovery are all real (see Features/Platform Support
-  above) — Kubernetes and OTLP were wired up to their existing, already-tested Rust-level
-  parsing (`src/discovery/kubernetes.rs`, `src/discovery/otlp.rs`) the same way Terraform was
-  in v0.3.0.
+- Dependency discovery (`pyblastradius scan` and the `*Discoverer` classes): Terraform,
+  Kubernetes, OTLP and Airflow discovery are all real (see Features/Platform Support above).
+  Airflow discovery parses DAG files on disk (`src/discovery/airflow.rs`); there is no
+  connection to a running Airflow's API.
 - `HiddenDependencyDetector` is a mix: `detect_from_trace_gaps` (fan-out + async-keyword
   heuristic) and `detect_semantic_coupling` (name-similarity heuristic) are real logic, not
   stubs — but two of its four methods, `detect_from_query_logs` and `detect_from_config`, are

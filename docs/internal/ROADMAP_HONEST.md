@@ -40,8 +40,10 @@ relevant).
   `tests/test_discovery_bindings.py` (7 tests against the real compiled
   extension — real manifest parsing, real OTLP receiver bind/timeout/GIL
   release, `kubeconfig`/`context`/`namespaces` interface-compat behavior).
-  `AirflowDiscoverer.discover()` is still a one-line `return Graph()` stub
-  — no equivalent real Rust-level Airflow parsing exists to wire up.
+  `AirflowDiscoverer` is real too: it parses DAG files on disk
+  (`src/discovery/airflow.rs`) into DAG and task nodes and their `>>`/`<<`/
+  `set_downstream`/`set_upstream`/`chain(...)` edges. It does not connect
+  to a running Airflow's API.
 - **`cargo fmt -- --check`** — clean.
 - **`cargo clippy --all-targets -- -D warnings`** — clean (fixed 9 real
   errors during this pass; see Technical Debt).
@@ -115,8 +117,8 @@ relevant).
 Mirrors README.md's Known Issues / Platform Support, restated here without
 hedge language for the four-bucket convention:
 
-- **Airflow discovery** (`AirflowDiscoverer`) — does not exist as real
-  parsing; always returns an empty graph.
+- **Airflow API discovery** — does not exist; `AirflowDiscoverer` reads DAG
+  files on disk only.
 - **`AnomalyDetector`** — does not exist; always returns empty results, not
   wired to any metrics/trace source.
 - **`HiddenDependencyDetector.detect_from_query_logs` /
