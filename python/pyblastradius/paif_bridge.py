@@ -242,13 +242,13 @@ def assess(
         rid = next((i for i in ids if i.startswith("dataset:")), ids[0])
         result = BlastRadiusAnalyzer.analyze(graph, node.id, max_depth=max_depth)
         crit = CriticalityScorer.score_node(graph, node.id)
-        # Nodes this one is the *only* input of: if it fails they have no
-        # other source. (The engine's is_single_point_of_failure flag means
-        # the opposite - "this node has exactly one input" - so it is not used.)
+        # Nodes this one is the *only* failure source of: if it fails they
+        # have no other way in. Follows failure direction (Feeds forward,
+        # Calls/Queries/DependsOn backward), like the engine's SPOF flag.
         sole_input_of = sorted(
             _paif_id(nodes[nid])
-            for nid in graph.neighbors(node.id)
-            if nid in nodes and len(graph.predecessors(nid)) == 1
+            for nid in graph.impacted(node.id)
+            if nid in nodes and len(graph.impacted_by(nid)) == 1
         )
         blast, criticality = result.blast_radius_score / 100.0, crit.criticality_score / 100.0
         impacted = [

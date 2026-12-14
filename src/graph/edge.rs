@@ -31,6 +31,21 @@ pub enum EdgeType {
     Retrieves,  // A retrieves from B (vector DB)
 }
 
+impl EdgeType {
+    /// Which way a failure travels along an edge of this type.
+    ///
+    /// `Produces`, `Feeds` and `ExportsTo` carry data from A to B, so a
+    /// failure at A reaches B. Every other type says A relies on B (A calls,
+    /// queries, consumes from, retrieves from, transforms data from, or
+    /// depends on B), so a failure at B reaches A.
+    pub fn failure_flows_forward(&self) -> bool {
+        matches!(
+            self,
+            EdgeType::Produces | EdgeType::Feeds | EdgeType::ExportsTo
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EdgeProperties {
     pub latency_ms: Option<f32>,

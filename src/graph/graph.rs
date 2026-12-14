@@ -2,6 +2,7 @@ use super::edge::{Edge, EdgeId, EdgeType};
 use super::node::{Node, NodeId, NodeProperties};
 use crate::error::{Error, Result};
 use petgraph::graph::{DiGraph, NodeIndex};
+use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -119,6 +120,66 @@ impl Graph {
             .collect();
 
         Ok(predecessors)
+    }
+
+    /// Nodes a failure at `node_id` reaches in one step.
+    ///
+    /// Follows each edge the way a failure travels along it (see
+    /// [`EdgeType::failure_flows_forward`]): forward along data-flow edges,
+    /// backward along dependency edges, so `api --Calls--> db` means a
+    /// database failure reaches the API, and `job --Feeds--> table` means a
+    /// job failure reaches the table.
+    pub fn get_impacted(&self, node_id: &NodeId) -> Result<Vec<NodeId>> {
+        self.impact_step(node_id, true)
+    }
+
+    /// Nodes whose failure reaches `node_id` in one step (the inverse of
+    /// [`Graph::get_impacted`]).
+    pub fn get_impacted_by(&self, node_id: &NodeId) -> Result<Vec<NodeId>> {
+        self.impact_step(node_id, false)
+    }
+
+    fn impact_step(&self, node_id: &NodeId, outward: bool) -> Result<Vec<NodeId>> {
+        let idx = self
+            .node_indices
+            .get(node_id)
+            .ok_or_else(|| Error::graph_error("Node not found"))?;
+        let mut out: Vec<NodeId> = Vec::new();
+        let mut seen: std::collections::HashSet<NodeId> = std::collections::HashSet::new();
+        for (direction, wants_forward) in [
+            (petgraph::Direction::Outgoing, outward),
+            (petgraph::Direction::Incoming, !outward),
+        ] {
+            for edge in self.petgraph.edges_directed(*idx, direction) {
+                if edge.weight().failure_flows_forward() != wants_forward {
+                    continue;
+                }
+                let other = match direction {
+                    petgraph::Direction::Outgoing => edge.target(),
+                    petgraph::Direction::Incoming => edge.source(),
+                };
+                if let Some(other_id) = self.petgraph.node_weight(other).copied() {
+                    if other_id != *node_id && seen.insert(other_id) {
+                        out.push(other_id);
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The edges a failure travels from `from` to `to` in one step.
+    pub fn get_impact_edges(&self, from: &NodeId, to: &NodeId) -> Vec<&Edge> {
+        self.edges
+            .values()
+            .filter(|e| {
+                if e.edge_type.failure_flows_forward() {
+                    e.source == *from && e.target == *to
+                } else {
+                    e.source == *to && e.target == *from
+                }
+            })
+            .collect()
     }
 
     pub fn get_edges_from(&self, source_id: &NodeId) -> Result<Vec<&Edge>> {

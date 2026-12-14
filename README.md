@@ -152,8 +152,11 @@ db = graph.add_node(Node("postgresql", NodeType.Database))
 graph.add_edge(Edge(EdgeType.Calls, api, auth))
 graph.add_edge(Edge(EdgeType.Calls, auth, db))
 
-# Blast radius: what does api-server's own call graph reach?
-result = BlastRadiusAnalyzer.analyze(graph, api)
+# Blast radius: what does a postgresql failure reach? A Calls/Queries/
+# DependsOn edge means the source relies on the target, so failures travel
+# against the arrow (postgresql -> auth-service -> api-server). Feeds,
+# Produces and ExportsTo carry data, so failures travel with the arrow.
+result = BlastRadiusAnalyzer.analyze(graph, db)
 print(f"Blast radius score: {result.blast_radius_score:.2f}")
 print(f"Directly impacted: {len(result.directly_impacted)} services")
 print(f"Indirectly impacted: {len(result.indirectly_impacted)} services")
@@ -380,6 +383,17 @@ predecessor means no redundant path in, i.e. a SPOF) instead of incorrectly chec
 that predecessor also has other outgoing edges — branching topologies are now detected
 correctly. Both fixes are covered by dedicated branching-topology regression tests in
 `src/analysis/criticality.rs` and `tests/test_analysis.py`.
+
+**Fixed: failure direction.** Blast radius, cascade simulation, criticality and SPOF used to walk
+every edge from source to target. For `Calls`, `Queries`, `Consumes`, `Retrieves`, `Transforms`
+and `DependsOn` that is backwards: `api --Calls--> db` means api relies on db, so a db outage
+reached nothing and an api outage "reached" the db. The engine now follows each edge the way a
+failure travels along it (`EdgeType::failure_flows_forward`; `Graph.impacted()` /
+`Graph.impacted_by()` in Python): with the arrow for `Feeds`, `Produces` and `ExportsTo`,
+against it for the rest. `is_single_point_of_failure` now flags the node that is the *only*
+failure source of some dependent (over a critical edge without a fallback), not the dependent
+itself. Graphs built from Terraform, Kubernetes, OTLP or Airflow give different (correct)
+results than before.
 
 The repo's own composite GitHub Action (`action.yml`) — previously non-functional, calling
 three nonexistent/incorrect Python APIs and using GitHub's deprecated `::set-output` syntax —

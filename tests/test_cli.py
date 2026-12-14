@@ -56,12 +56,14 @@ def test_analyze_command_json_output(tmp_path):
 
     runner = CliRunner()
     result = runner.invoke(
-        cli, ["analyze", str(graph_file), "--service", "api-server", "--format", "json"]
+        cli, ["analyze", str(graph_file), "--service", "postgresql", "--format", "json"]
     )
 
+    # api-server calls auth-service calls postgresql: a postgresql failure
+    # reaches auth-service, then api-server.
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)
-    assert data["service"] == "api-server"
+    assert data["service"] == "postgresql"
     assert set(data["directly_impacted"]) == {"auth-service"}
     assert data["total_impacted"] == 2
 

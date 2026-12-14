@@ -58,11 +58,13 @@ mod tests {
         // (which has outgoing edges) rather than "postgresql" or "redis"
         // (both leaves with none), making it flaky by construction. Look
         // up the specific node this test actually means to start from.
+        // api-server calls auth, which calls postgresql: a postgresql
+        // failure reaches auth and then api-server.
         let start = graph
             .nodes()
-            .find(|n| n.name == "api-server")
+            .find(|n| n.name == "postgresql")
             .map(|n| n.id)
-            .expect("api-server node must exist in the sample graph");
+            .expect("postgresql node must exist in the sample graph");
 
         let result = BlastRadiusAnalyzer::analyze(&graph, start).unwrap();
         assert!(!result.directly_impacted.is_empty());

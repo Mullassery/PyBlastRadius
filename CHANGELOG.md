@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Failures now travel the right way along dependency edges. `Calls`, `Queries`, `Consumes`,
+  `Retrieves`, `Transforms` and `DependsOn` mean "source relies on target", so a failure at the
+  target reaches the source; before, blast radius, simulation and criticality walked them from
+  source to target (a database outage reached nothing). `Feeds`, `Produces` and `ExportsTo` are
+  unchanged. New `Graph.impacted()` / `Graph.impacted_by()`.
+- `is_single_point_of_failure` flags the node that is a dependent's only failure source (critical
+  edge, no fallback), instead of the dependent.
+
 ## [0.4.5] - 2026-12-10
 
 ### Added

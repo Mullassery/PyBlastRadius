@@ -20,8 +20,8 @@ impl CriticalityScorer {
         let mut scores = Vec::new();
 
         for node in graph.nodes() {
-            let downstream = graph.get_neighbors(&node.id)?.len();
-            let upstream = graph.get_predecessors(&node.id)?.len();
+            let downstream = graph.get_impacted(&node.id)?.len();
+            let upstream = graph.get_impacted_by(&node.id)?.len();
 
             let is_single_point_of_failure = Self::is_single_point_of_failure(graph, node.id)?;
 
@@ -64,8 +64,8 @@ impl CriticalityScorer {
             .get_node(&node_id)
             .ok_or_else(|| crate::error::Error::not_found("Node not found"))?;
 
-        let downstream = graph.get_neighbors(&node_id)?.len();
-        let upstream = graph.get_predecessors(&node_id)?.len();
+        let downstream = graph.get_impacted(&node_id)?.len();
+        let upstream = graph.get_impacted_by(&node_id)?.len();
         let is_single_point_of_failure = Self::is_single_point_of_failure(graph, node_id)?;
 
         let downstream_score = (downstream as f32 / 10.0).min(1.0) * 0.4 * 100.0;
@@ -89,24 +89,30 @@ impl CriticalityScorer {
     }
 
     fn is_single_point_of_failure(graph: &Graph, node_id: NodeId) -> Result<bool> {
-        let predecessors = graph.get_predecessors(&node_id)?;
-
-        // A node is a single point of failure if there is exactly one edge
-        // reaching it: no alternate/redundant path exists into this node, so
-        // losing that one predecessor makes this node (and everything
-        // downstream of it) unreachable.
+        // A node is a single point of failure when it is the only thing whose
+        // failure reaches some other node, over a critical edge with no
+        // fallback: that dependent has no alternative, so losing this node
+        // takes it down. Directions follow failure flow (see
+        // `Graph::get_impacted`): `api --Queries--> db` makes db the SPOF for
+        // api; `job --Feeds--> table` makes job the SPOF for table.
         //
-        // Note this must look at *this node's* incoming edge count, not at
-        // whether its predecessor happens to fan out to other nodes too. A
-        // predecessor with multiple outgoing edges (a branching topology)
-        // does not create a backup path *into this node* - it just means the
-        // predecessor also reaches other, unrelated nodes. The previous
-        // implementation checked the predecessor's out-degree instead of
-        // this node's in-degree, which produced false negatives for exactly
-        // that branching case (e.g. root -> A, root -> B, A -> X: X has a
-        // single predecessor A, so X is a SPOF, even though A itself also
-        // points at B).
-        Ok(predecessors.len() == 1)
+        // A dependent reached from several nodes (a table fed by two jobs)
+        // has a redundant way in, so none of its sources is a SPOF for it.
+        // A node that fans out to many dependents is a SPOF as soon as one of
+        // them relies on it alone.
+        for dependent in graph.get_impacted(&node_id)? {
+            if graph.get_impacted_by(&dependent)?.len() != 1 {
+                continue;
+            }
+            if graph
+                .get_impact_edges(&node_id, &dependent)
+                .iter()
+                .any(|e| e.properties.is_critical && !e.properties.has_fallback)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub fn get_critical_nodes(graph: &Graph, threshold: f32) -> Result<Vec<CriticalityScore>> {
@@ -161,15 +167,58 @@ mod tests {
         let db = graph.add_node(Node::database("db")).unwrap();
         let cache = graph.add_node(Node::service("cache")).unwrap();
 
+        // The orders table is fed only by the db; the cache is fed by both
+        // the db and the api, so it has a second way in.
+        let orders = graph.add_node(Node::service("orders")).unwrap();
         graph
-            .add_edge(Edge::new(EdgeType::Queries, api, db))
+            .add_edge(Edge::new(EdgeType::Feeds, db, orders))
             .unwrap();
         graph
-            .add_edge(Edge::new(EdgeType::Calls, api, cache))
+            .add_edge(Edge::new(EdgeType::Feeds, db, cache))
+            .unwrap();
+        graph
+            .add_edge(Edge::new(EdgeType::Feeds, api, cache))
             .unwrap();
 
+        // db is the only feed of orders -> SPOF. api only feeds the cache,
+        // which the db feeds too -> not a SPOF. Sinks are never SPOFs.
         let db_score = CriticalityScorer::score_node(&graph, db).unwrap();
         assert!(db_score.is_single_point_of_failure);
+        let api_score = CriticalityScorer::score_node(&graph, api).unwrap();
+        assert!(!api_score.is_single_point_of_failure);
+        let orders_score = CriticalityScorer::score_node(&graph, orders).unwrap();
+        assert!(!orders_score.is_single_point_of_failure);
+
+        // A dependency edge points the other way: api queries db, so the
+        // db's failure is the one thing that reaches api -> db is the SPOF.
+        let mut dep = Graph::new();
+        let api2 = dep.add_node(Node::service("api")).unwrap();
+        let db2 = dep.add_node(Node::database("db")).unwrap();
+        dep.add_edge(Edge::new(EdgeType::Queries, api2, db2))
+            .unwrap();
+        assert!(
+            CriticalityScorer::score_node(&dep, db2)
+                .unwrap()
+                .is_single_point_of_failure
+        );
+        assert!(
+            !CriticalityScorer::score_node(&dep, api2)
+                .unwrap()
+                .is_single_point_of_failure
+        );
+
+        // A fallback on the only edge means the dependent survives.
+        let mut fb = Graph::new();
+        let api3 = fb.add_node(Node::service("api")).unwrap();
+        let db3 = fb.add_node(Node::database("db")).unwrap();
+        let mut edge = Edge::new(EdgeType::Queries, api3, db3);
+        edge.properties.has_fallback = true;
+        fb.add_edge(edge).unwrap();
+        assert!(
+            !CriticalityScorer::score_node(&fb, db3)
+                .unwrap()
+                .is_single_point_of_failure
+        );
     }
 
     /// Regression test for the false-negative SPOF bug on branching
@@ -189,30 +238,32 @@ mod tests {
         let b = graph.add_node(Node::service("b")).unwrap();
         let leaf_via_a = graph.add_node(Node::service("leaf-via-a")).unwrap();
 
-        graph.add_edge(Edge::new(EdgeType::Calls, root, a)).unwrap();
-        graph.add_edge(Edge::new(EdgeType::Calls, root, b)).unwrap();
-        graph.add_edge(Edge::new(EdgeType::Calls, a, b)).unwrap();
+        // Feeds edges: a failure travels along the arrow.
+        graph.add_edge(Edge::new(EdgeType::Feeds, root, a)).unwrap();
+        graph.add_edge(Edge::new(EdgeType::Feeds, root, b)).unwrap();
+        graph.add_edge(Edge::new(EdgeType::Feeds, a, b)).unwrap();
         graph
-            .add_edge(Edge::new(EdgeType::Calls, a, leaf_via_a))
+            .add_edge(Edge::new(EdgeType::Feeds, a, leaf_via_a))
             .unwrap();
 
-        // `a` branches to two nodes (b and leaf_via_a), but leaf_via_a still
-        // has exactly one way in (through a) -> it is a real SPOF. The old
-        // implementation only flagged a node when its predecessor had <= 1
-        // outgoing edge, so it missed this because `a` has 2 outgoing edges.
-        let leaf_score = CriticalityScorer::score_node(&graph, leaf_via_a).unwrap();
+        // `a` is the only feed of leaf_via_a -> SPOF, even though `a` also
+        // feeds `b`. `b` is fed by root and by a, so neither is a SPOF *for
+        // b*; root is still a SPOF because it is a's only feed.
+        let a_score = CriticalityScorer::score_node(&graph, a).unwrap();
         assert!(
-            leaf_score.is_single_point_of_failure,
-            "node reachable via exactly one predecessor should be a SPOF, \
-             even though that predecessor also branches elsewhere"
+            a_score.is_single_point_of_failure,
+            "sole source of a dependent is a SPOF even when it also branches elsewhere"
         );
+        let root_score = CriticalityScorer::score_node(&graph, root).unwrap();
+        assert!(root_score.is_single_point_of_failure);
 
-        // `b` has two independent predecessors (root and a) -> there's a
-        // redundant path in, so it is NOT a single point of failure.
-        let b_score = CriticalityScorer::score_node(&graph, b).unwrap();
-        assert!(
-            !b_score.is_single_point_of_failure,
-            "node reachable via multiple independent predecessors should not be a SPOF"
-        );
+        // `b` and the leaf reach nothing -> not SPOFs.
+        for n in [b, leaf_via_a] {
+            assert!(
+                !CriticalityScorer::score_node(&graph, n)
+                    .unwrap()
+                    .is_single_point_of_failure
+            );
+        }
     }
 }

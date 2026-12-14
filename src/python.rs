@@ -502,6 +502,22 @@ impl PyGraph {
         Ok(preds.into_iter().map(|n| n.0.to_string()).collect())
     }
 
+    /// Nodes a failure at `node_id` reaches in one step: forward along
+    /// Produces/Feeds/ExportsTo edges, backward along dependency edges
+    /// (Calls, Queries, Consumes, DependsOn, ...).
+    fn impacted(&self, node_id: &str) -> PyResult<Vec<String>> {
+        let id = parse_node_id(node_id)?;
+        let ids = self.inner.get_impacted(&id).map_err(core_err_to_py)?;
+        Ok(ids.into_iter().map(|n| n.0.to_string()).collect())
+    }
+
+    /// Nodes whose failure reaches `node_id` in one step.
+    fn impacted_by(&self, node_id: &str) -> PyResult<Vec<String>> {
+        let id = parse_node_id(node_id)?;
+        let ids = self.inner.get_impacted_by(&id).map_err(core_err_to_py)?;
+        Ok(ids.into_iter().map(|n| n.0.to_string()).collect())
+    }
+
     fn has_path(&self, from: &str, to: &str) -> PyResult<bool> {
         let from_id = parse_node_id(from)?;
         let to_id = parse_node_id(to)?;

@@ -67,7 +67,7 @@ impl Simulator {
         visited.insert(source_node_id);
 
         while let Some(node_id) = queue.pop_front() {
-            let neighbors = graph.get_neighbors(&node_id)?;
+            let neighbors = graph.get_impacted(&node_id)?;
 
             for neighbor in neighbors {
                 if !visited.insert(neighbor) {
@@ -75,10 +75,10 @@ impl Simulator {
                 }
 
                 // Check if the edge to this neighbor is critical
-                let edges = graph.get_edges_from(&node_id)?;
-                let has_critical_edge = edges
+                let has_critical_edge = graph
+                    .get_impact_edges(&node_id, &neighbor)
                     .iter()
-                    .any(|e| e.target == neighbor && e.properties.is_critical);
+                    .any(|e| e.properties.is_critical);
 
                 if has_critical_edge {
                     cascade.push(neighbor);
@@ -167,17 +167,17 @@ impl Simulator {
                 continue;
             }
 
-            let neighbors = graph.get_neighbors(&node_id)?;
+            let neighbors = graph.get_impacted(&node_id)?;
 
             for neighbor in neighbors {
                 if !visited.insert(neighbor) {
                     continue;
                 }
 
-                let edges = graph.get_edges_from(&node_id)?;
-                let has_critical_edge = edges
+                let has_critical_edge = graph
+                    .get_impact_edges(&node_id, &neighbor)
                     .iter()
-                    .any(|e| e.target == neighbor && e.properties.is_critical);
+                    .any(|e| e.properties.is_critical);
 
                 if has_critical_edge {
                     cascade.push(neighbor);

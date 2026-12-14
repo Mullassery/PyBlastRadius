@@ -134,7 +134,7 @@ impl AnomalyDetector {
 
         // For MVP: Simulate based on graph structure
         for node in graph.nodes() {
-            let downstream_count = graph.get_neighbors(&node.id).unwrap_or_default().len();
+            let downstream_count = graph.get_impacted(&node.id).unwrap_or_default().len();
 
             // If many downstream services, might be resource bottleneck
             if downstream_count > 10 {

@@ -142,12 +142,11 @@ impl BlastRadiusAnalyzer {
 
         for &target in directly_impacted {
             // Check if there's a critical edge between source and target
-            let edges = graph.get_edges_from(&source_node_id)?;
-            for edge in edges {
-                if edge.target == target && edge.properties.is_critical {
-                    count += 1;
-                }
-            }
+            count += graph
+                .get_impact_edges(&source_node_id, &target)
+                .iter()
+                .filter(|e| e.properties.is_critical)
+                .count();
         }
 
         Ok(count)
@@ -174,10 +173,16 @@ mod tests {
             .add_edge(Edge::new(EdgeType::Queries, auth, db).with_criticality(true))
             .unwrap();
 
-        let result = BlastRadiusAnalyzer::analyze(&graph, api).unwrap();
+        // api calls auth, auth queries db: a db failure reaches auth, then api.
+        let result = BlastRadiusAnalyzer::analyze(&graph, db).unwrap();
 
         assert!(result.blast_radius_score > 0.0);
-        assert!(!result.directly_impacted.is_empty());
+        assert_eq!(result.directly_impacted, vec![auth]);
+        assert_eq!(result.indirectly_impacted, vec![api]);
+
+        // The caller's own failure reaches nothing that it depends on.
+        let caller = BlastRadiusAnalyzer::analyze(&graph, api).unwrap();
+        assert_eq!(caller.total_impacted, 0);
     }
 
     #[test]
@@ -195,9 +200,10 @@ mod tests {
             .add_edge(Edge::new(EdgeType::Queries, auth, db))
             .unwrap();
 
-        let score = BlastRadiusAnalyzer::analyze(&graph, api)
+        let score = BlastRadiusAnalyzer::analyze(&graph, db)
             .unwrap()
             .blast_radius_score;
+        let _ = api;
         assert!((7.0..=8.0).contains(&score), "score {score}");
 
         // Saturates at 100 for very wide graphs.
@@ -205,7 +211,8 @@ mod tests {
         let hub = wide.add_node(Node::service("hub")).unwrap();
         for i in 0..400 {
             let n = wide.add_node(Node::service(&format!("s{i}"))).unwrap();
-            wide.add_edge(Edge::new(EdgeType::Calls, hub, n)).unwrap();
+            // every service calls the hub, so a hub failure reaches all of them
+            wide.add_edge(Edge::new(EdgeType::Calls, n, hub)).unwrap();
         }
         let wide_score = BlastRadiusAnalyzer::analyze(&wide, hub)
             .unwrap()
@@ -224,7 +231,9 @@ mod tests {
         graph.add_edge(Edge::new(EdgeType::Calls, n1, n2)).unwrap();
         graph.add_edge(Edge::new(EdgeType::Calls, n2, n3)).unwrap();
 
-        let result = BlastRadiusAnalyzer::analyze_with_depth(&graph, n1, 1).unwrap();
+        // s1 calls s2 calls s3: an s3 failure reaches s2, then s1.
+        let _ = n1;
+        let result = BlastRadiusAnalyzer::analyze_with_depth(&graph, n3, 1).unwrap();
 
         assert_eq!(result.directly_impacted.len(), 1);
         assert_eq!(result.indirectly_impacted.len(), 0);

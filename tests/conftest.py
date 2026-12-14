@@ -22,10 +22,10 @@ def sample_graph():
         api-server -> auth-service -> postgresql
         api-server -> redis
 
-    So a failure of `postgresql` should cascade up through `auth-service`
-    to `api-server`, and a blast-radius query *from* `api-server` (this
-    engine's blast radius walks outgoing/"calls" edges from the source) hits
-    `auth-service` and `redis` directly, and `postgresql` indirectly.
+    A "calls" edge means the caller depends on the callee, so failures
+    travel against the arrow: a failure of `postgresql` cascades up through
+    `auth-service` to `api-server`, and a `redis` failure reaches
+    `api-server`. A failure of `api-server` itself reaches nothing.
     """
     graph = pbr.Graph()
 

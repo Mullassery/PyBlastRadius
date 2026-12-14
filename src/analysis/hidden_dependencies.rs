@@ -43,7 +43,7 @@ impl HiddenDependencyDetector {
 
         // Look for nodes with large downstream counts but few explicit edges
         for node in graph.nodes() {
-            let downstream_count = graph.get_neighbors(&node.id).unwrap_or_default().len();
+            let downstream_count = graph.get_impacted(&node.id).unwrap_or_default().len();
 
             // If many services depend on this but few explicit edges, likely hidden async calls
             if downstream_count > 3 {
@@ -216,21 +216,22 @@ mod tests {
         let n5 = graph.add_node(Node::service("auth-service")).unwrap();
 
         graph
-            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n1, n2))
+            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n2, n1))
             .unwrap();
         graph
-            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n1, n3))
+            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n3, n1))
             .unwrap();
         graph
-            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n1, n4))
+            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n4, n1))
             .unwrap();
         graph
-            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n1, n5))
+            .add_edge(crate::graph::Edge::new(EdgeType::Calls, n5, n1))
             .unwrap();
 
         let hidden = HiddenDependencyDetector::detect(&graph).unwrap();
 
-        // api-gateway now has 4 downstream neighbors (> 3), and one of them
+        // Four services call api-gateway, so its failure reaches 4 (> 3)
+        // nodes, and one of them
         // ("background-worker") matches the async-keyword heuristic, so a
         // real hidden dependency should be reported.
         assert!(!hidden.is_empty());

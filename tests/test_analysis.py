@@ -14,36 +14,55 @@ import pyblastradius as pbr
 def test_blast_radius_analyzer_direct_and_indirect_impact(sample_graph):
     graph, ids = sample_graph
 
-    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["api-server"])
+    # api-server calls auth-service, which calls postgresql: a postgresql
+    # failure reaches auth-service, then api-server.
+    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["postgresql"])
 
     directly = {graph.get_node(n).name for n in result.directly_impacted}
     indirectly = {graph.get_node(n).name for n in result.indirectly_impacted}
 
-    assert directly == {"auth-service", "redis"}
-    assert indirectly == {"postgresql"}
-    assert result.total_impacted == 3
+    assert directly == {"auth-service"}
+    assert indirectly == {"api-server"}
+    assert result.total_impacted == 2
     assert result.blast_radius_score > 0
-    assert result.source_node == ids["api-server"]
+    assert result.source_node == ids["postgresql"]
+
+    redis = pbr.BlastRadiusAnalyzer.analyze(graph, ids["redis"])
+    assert {graph.get_node(n).name for n in redis.directly_impacted} == {"api-server"}
 
 
-def test_blast_radius_analyzer_leaf_node_has_no_downstream_impact(sample_graph):
-    """postgresql has no outgoing "calls" edges, so a blast-radius query
-    *from* it (this engine walks outgoing edges) finds nothing - this is
-    the correct, if perhaps counter-intuitive, behavior of the underlying
-    algorithm for a pure leaf/sink node, and is worth pinning down
-    explicitly so a future change to traversal direction shows up as a
-    test failure rather than a silent behavior change.
+def test_blast_radius_analyzer_caller_failure_reaches_nothing_it_calls(sample_graph):
+    """api-server calls the others but nothing calls api-server, so its own
+    failure reaches nothing: a "calls" edge means the caller depends on the
+    callee, and failures travel from callee to caller. Pinned so a change
+    to traversal direction shows up as a test failure.
     """
     graph, ids = sample_graph
-    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["postgresql"])
+    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["api-server"])
     assert result.total_impacted == 0
+
+
+def test_blast_radius_follows_data_flow_forward():
+    """Feeds/Produces/ExportsTo carry data A -> B, so a failure at A reaches B."""
+    graph = pbr.Graph()
+    job = graph.add_node(pbr.Node("load_orders", pbr.NodeType.Pipeline))
+    table = graph.add_node(pbr.Node("orders", pbr.NodeType.Table))
+    dash = graph.add_node(pbr.Node("revenue", pbr.NodeType.Dashboard))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, job, table))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, table, dash))
+    result = pbr.BlastRadiusAnalyzer.analyze(graph, job)
+    assert [graph.get_node(n).name for n in result.directly_impacted] == ["orders"]
+    assert [graph.get_node(n).name for n in result.indirectly_impacted] == ["revenue"]
+    assert graph.impacted(table) == [dash]
+    assert graph.impacted_by(table) == [job]
+    assert pbr.BlastRadiusAnalyzer.analyze(graph, dash).total_impacted == 0
 
 
 def test_blast_radius_analyzer_respects_max_depth(sample_graph):
     graph, ids = sample_graph
-    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["api-server"], max_depth=1)
-    # depth=1 should only reach the directly-called services, not postgresql
-    assert result.total_impacted == 2
+    result = pbr.BlastRadiusAnalyzer.analyze(graph, ids["postgresql"], max_depth=1)
+    # depth=1 reaches auth-service (its direct caller), not api-server
+    assert result.total_impacted == 1
     assert result.indirectly_impacted == []
 
 
@@ -60,8 +79,14 @@ def test_criticality_scorer_flags_single_point_of_failure(sample_graph):
     by_name = {s.node_name: s for s in scores}
     assert set(by_name) == {"api-server", "auth-service", "postgresql", "redis"}
 
-    # postgresql is only reachable through auth-service -> it's a SPOF
+    # postgresql is auth-service's only dependency -> a postgresql outage
+    # takes auth-service down with no alternative: SPOF.
     assert by_name["postgresql"].is_single_point_of_failure is True
+    # api-server depends on two things, so neither alone is its only cause;
+    # and nothing depends on api-server.
+    assert by_name["redis"].is_single_point_of_failure is False
+    assert by_name["auth-service"].is_single_point_of_failure is False
+    assert by_name["api-server"].is_single_point_of_failure is False
 
     # scores come back sorted descending by criticality_score
     ordered = [s.criticality_score for s in scores]
@@ -80,10 +105,10 @@ def test_criticality_scorer_spof_detection_on_branching_topology():
     This fixture adds a genuine branch so the predecessor fans out while
     the node under test still has only one way in.
 
-    Topology:
-        root -> a -> leaf   (leaf's only path in is through a)
+    Topology (Feeds edges, so failures travel along the arrows):
+        root -> a -> leaf   (leaf's only source is a)
         root -> b
-        a    -> b           (b is reachable both via root and via a)
+        a    -> b           (b has two sources: root and a)
     """
     graph = pbr.Graph()
 
@@ -99,19 +124,21 @@ def test_criticality_scorer_spof_detection_on_branching_topology():
         "leaf": graph.add_node(leaf),
     }
 
-    graph.add_edge(pbr.Edge(pbr.EdgeType.Calls, ids["root"], ids["a"]))
-    graph.add_edge(pbr.Edge(pbr.EdgeType.Calls, ids["root"], ids["b"]))
-    graph.add_edge(pbr.Edge(pbr.EdgeType.Calls, ids["a"], ids["b"]))
-    graph.add_edge(pbr.Edge(pbr.EdgeType.Calls, ids["a"], ids["leaf"]))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, ids["root"], ids["a"]))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, ids["root"], ids["b"]))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, ids["a"], ids["b"]))
+    graph.add_edge(pbr.Edge(pbr.EdgeType.Feeds, ids["a"], ids["leaf"]))
 
     scores = {s.node_name: s for s in pbr.CriticalityScorer.score_all(graph)}
 
-    # `leaf` has exactly one predecessor (a), even though `a` also branches
-    # to `b` -> `leaf` is a real SPOF.
-    assert scores["leaf"].is_single_point_of_failure is True
-
-    # `b` has two independent predecessors (root and a) -> not a SPOF.
+    # `a` is leaf's only source, even though `a` also feeds `b` -> SPOF.
+    assert scores["a"].is_single_point_of_failure is True
+    # root is a's only source -> SPOF.
+    assert scores["root"].is_single_point_of_failure is True
+    # `b` has two sources, so it does not make either one a SPOF; sinks
+    # (b, leaf) reach nothing and are never SPOFs.
     assert scores["b"].is_single_point_of_failure is False
+    assert scores["leaf"].is_single_point_of_failure is False
 
 
 def test_criticality_scorer_score_node_matches_score_all(sample_graph):
@@ -130,6 +157,8 @@ def test_simulator_outage_produces_recovery_estimate(sample_graph):
     assert result.estimated_recovery_time_minutes >= 0
     assert result.business_impact_score >= 0
     assert "postgresql" in result.affected_services
+    # the outage cascades to its callers
+    assert {"auth-service", "api-server"} <= set(result.affected_services)
 
 
 def test_simulator_different_failure_types_produce_results(sample_graph):

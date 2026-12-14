@@ -22,7 +22,7 @@ impl BfsTraversal {
         depth_levels[0].push(start);
 
         while let Some((node_id, depth)) = queue.pop_front() {
-            let neighbors = graph.get_neighbors(&node_id)?;
+            let neighbors = graph.get_impacted(&node_id)?;
 
             for neighbor in neighbors {
                 if visited.insert(neighbor) {
@@ -62,7 +62,7 @@ impl BfsTraversal {
                 continue;
             }
 
-            let neighbors = graph.get_neighbors(&node_id)?;
+            let neighbors = graph.get_impacted(&node_id)?;
 
             for neighbor in neighbors {
                 if visited.insert(neighbor) {
@@ -102,7 +102,7 @@ impl DfsTraversal {
         while let Some((node_id, depth)) = stack.pop() {
             result.push(node_id);
 
-            let neighbors = graph.get_neighbors(&node_id)?;
+            let neighbors = graph.get_impacted(&node_id)?;
 
             for neighbor in neighbors {
                 if visited.insert(neighbor) {
