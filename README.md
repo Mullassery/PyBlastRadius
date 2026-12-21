@@ -1,10 +1,19 @@
 # PyBlastRadius
 
-![PyPI](https://img.shields.io/pypi/v/pyblastradius)
-[![CI](../PyBlastRadius/actions/workflows/ci.yml/badge.svg)](../PyBlastRadius/actions/workflows/ci.yml)
-![License](https://img.shields.io/badge/license-Apache%202.0-blue)
-![Python](https://img.shields.io/badge/python-3.10+-blue)
+<!-- badges:start -->
+[![PyPI Version](https://img.shields.io/pypi/v/pyblastradius?logo=pypi&logoColor=white)](https://pypi.org/project/pyblastradius/)
+[![PyPI Downloads](https://img.shields.io/pypi/dm/pyblastradius?label=downloads%2Fmonth&logo=pypi&logoColor=white)](https://pypistats.org/packages/pyblastradius)
+[![Python Versions](https://img.shields.io/pypi/pyversions/pyblastradius?logo=python&logoColor=white)](https://pypi.org/project/pyblastradius/)
+[![License](https://img.shields.io/github/license/Mullassery/PyBlastRadius)](https://github.com/Mullassery/PyBlastRadius/blob/main/LICENSE)
+
+[![CI](https://github.com/Mullassery/PyBlastRadius/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mullassery/PyBlastRadius/actions/workflows/ci.yml)
 ![Rust](https://img.shields.io/badge/rust-1.70+-orange)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Mullassery/PyBlastRadius?style=social)](https://github.com/Mullassery/PyBlastRadius/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Mullassery/PyBlastRadius?style=social)](https://github.com/Mullassery/PyBlastRadius/forks)
+[![Last Commit](https://img.shields.io/github/last-commit/Mullassery/PyBlastRadius)](https://github.com/Mullassery/PyBlastRadius/commits/main)
+[![Open Issues](https://img.shields.io/github/issues/Mullassery/PyBlastRadius)](https://github.com/Mullassery/PyBlastRadius/issues)
+<!-- badges:end -->
 
 **Operational Blast Radius Intelligence Platform** — Predict cascading failures and quantify business impact across infrastructure, data pipelines, and AI systems.
 
