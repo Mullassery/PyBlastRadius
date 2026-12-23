@@ -380,6 +380,21 @@ run) rather than a rigorous end-to-end benchmark.
 | v0.4.0 | Real Kubernetes + OTLP discovery | Shipped | `KubernetesDiscoverer`/`OtelDiscoverer` wired to the real Rust parsers the same way Terraform was in v0.3.0 (see Features); Airflow still a stub |
 | v1.0.0 | "Enterprise Edition" | Not started | No committed date — see Roadmap below for the concrete gaps this would require closing first |
 
+## What is tested
+
+**Well**: automated tests run the real code, including failures, against the real database or service it needs. **Partly**: only some paths are tested, or a local stand-in replaces the outside service. **No**: no automated test runs it. Try anything not marked **Well** with your own setup before you rely on it.
+
+| Area | Tested | How | Not tested |
+|---|---|---|---|
+| Impact, criticality, failure simulation | **Well** | 92 Rust tests, and Python tests with known answers | Real outages |
+| OpenLineage, results of the other tools | **Well** | Python tests with real file formats | No known gap |
+| Airflow, Terraform, Kubernetes files | **Partly** | Sample files | A live Airflow or cluster |
+| REST server | **Partly** | Login and main routes | Many users at once; needs the server extra |
+| Slack and PagerDuty alerts | **Partly** | A local stand-in | The real services |
+| Hidden dependencies, anomalies, `integrations` | **No** | No test | Placeholders: they return nothing |
+
+Last checked: 2026-12-23.
+
 ## Known Issues
 
 No issues are currently open in the GitHub tracker. The gaps below are the ones found by
