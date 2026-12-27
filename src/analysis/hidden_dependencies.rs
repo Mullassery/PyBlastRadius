@@ -50,7 +50,7 @@ impl HiddenDependencyDetector {
                 // Get all nodes in graph
                 let all_nodes: Vec<_> = graph.nodes().collect();
 
-                // Simulate finding background jobs
+                // Name-based guess: no trace data is read here.
                 for target_node in &all_nodes {
                     if target_node.id != node.id
                         && Self::could_have_async_dependency(&node.name, &target_node.name)
@@ -60,10 +60,11 @@ impl HiddenDependencyDetector {
                             target: target_node.id,
                             dependency_type: EdgeType::Produces,
                             confidence: 0.65,
-                            detection_method: "trace_gap_analysis".to_string(),
+                            detection_method: "name_heuristic".to_string(),
                             evidence: vec![
-                                "Async background job detected".to_string(),
-                                "No explicit trace span found".to_string(),
+                                "Service names suggest an async dependency".to_string(),
+                                "Inferred from names and fan-out; no traces were inspected"
+                                    .to_string(),
                             ],
                         });
                     }
