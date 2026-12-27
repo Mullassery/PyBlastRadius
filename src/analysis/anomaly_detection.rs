@@ -132,7 +132,7 @@ impl AnomalyDetector {
         // - Connection pool > 90%
         // - Open file descriptors high
 
-        // For MVP: Simulate based on graph structure
+        // No metrics are read: this only flags structural fan-out.
         for node in graph.nodes() {
             let downstream_count = graph.get_impacted(&node.id).unwrap_or_default().len();
 
@@ -152,7 +152,7 @@ impl AnomalyDetector {
                             "{} downstream services depending on this node",
                             downstream_count
                         ),
-                        "High load concentration detected".to_string(),
+                        "Inferred from graph structure; no load metrics were read".to_string(),
                     ],
                 });
             }

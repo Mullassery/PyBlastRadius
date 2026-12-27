@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Hidden-dependency and anomaly findings in the Rust crate said a background job or a
+  high load was "detected". They are guesses from names and graph shape, and now say so.
+- README: Airflow discovery and Slack/PagerDuty webhooks were still listed as stubs.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added

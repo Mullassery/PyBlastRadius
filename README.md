@@ -58,10 +58,10 @@ Working today, backed by the real Rust engine (`pyblastradius._core`):
 
 Not yet implemented (present as scaffolding/placeholders, listed here so you don't spend time debugging them):
 
-- **Hidden Dependency Detection / Anomaly Detection** — `HiddenDependencyDetector` and `AnomalyDetector` always return empty results; they are not wired to any metrics/trace source.
-- **`pyblastradius.integrations`** — `OtelCollectorClient` and `StatGuardianClient` are placeholders that return empty/fake data; `DbtManifestParser` genuinely parses a dbt `manifest.json` you already have on disk and is real.
+- **Hidden Dependency Detection / Anomaly Detection** — in Python, `HiddenDependencyDetector` and `AnomalyDetector` always return empty results. The Rust versions only guess from service names and graph shape; no metrics or traces are read.
+- **`OtelCollectorClient` and `StatGuardianClient`** — raise `NotImplementedError`. `DbtManifestParser`, in the same module, genuinely parses a local dbt `manifest.json`.
 - **GraphQL API** — not exposed anywhere; the Rust crate has a query-string builder (`src/api/graphql.rs`) that nothing serves or executes.
-- **Chat and incident-management integrations** — the Rust structs (`src/api/integrations.rs`) build correct webhook payloads for chat notifications and incident-management alerting, but never send them (the HTTP calls are commented out), and are not exposed to Python at all yet. The Python placeholder clients in `pyblastradius.integrations` raise `NotImplementedError` rather than returning fabricated empty/fake data.
+
 
 ## Quick Start
 
@@ -213,9 +213,9 @@ PyBlastRadius orchestrates an open-source observability ecosystem:
 
 This is the intended end-state architecture. As of this release, the
 **Analysis Engines** box (blast radius, criticality, cascade simulation)
-is real and Rust-backed; the **Discovery Engines** and OpenTelemetry/dbt/
-StatGuardian integration boxes are scaffolding that returns empty/fake
-data today (see Features above for the exact status of each piece).
+and the Terraform, Kubernetes, OTLP and Airflow **Discovery Engines** are
+real and Rust-backed. The StatGuardian integration is not implemented (see
+Features above for the exact status of each piece).
 
 ## Documentation
 
@@ -272,7 +272,7 @@ Discovery source integration status (i.e. what `pyblastradius scan` /
 | Airflow | **Real** | `discover()` parses Python DAG files under `dag_folder` and extracts task dependency graphs and external `conn_id`/SQL references (local source analysis; no Airflow REST API client) |
 | OpenTelemetry | **Real** | `discover()` runs a real OTLP/gRPC trace receiver and derives edges from actually-observed cross-service span pairs (see Features above) — it's a receiver you bind, not a client connecting to an existing collector |
 | dbt | Partial | `DbtManifestParser` genuinely parses a local `manifest.json` for column lineage |
-| StatGuardian | Not implemented | `StatGuardianClient` returns empty/hardcoded fake data |
+| StatGuardian | Not implemented | `StatGuardianClient` raises `NotImplementedError` |
 
 What **is** real and working: build a `Graph` directly via the Python API
 (`Graph`, `Node`, `Edge`) or load one from JSON, then run
@@ -299,10 +299,8 @@ lineage = dbt.extract_column_lineage()
 ```
 
 `OtelCollectorClient` and `StatGuardianClient` also live in
-`pyblastradius.integrations` but are placeholders — `discover_dependencies()`
-always returns an empty graph and `get_quality_rules()`/
-`track_quality_incident()` return empty/hardcoded data, not real results
-from a live collector or StatGuardian instance.
+`pyblastradius.integrations` but are not implemented: their methods raise
+`NotImplementedError`.
 
 ## Family tool outputs
 
@@ -330,19 +328,14 @@ A source that is missing or the wrong shape is reported with the command that pr
 
 ## Integrations
 
-**Not usable from Python today.** The Rust crate has integration structs
-(`src/api/integrations.rs`) that build correct webhook payloads for chat
-notifications and incident-management alerting, but:
+`SlackIntegration` and `PagerDutyIntegration` post real webhooks (10 second timeout) and
+raise `RuntimeError` when the request fails or the service answers with an error:
 
-- neither is exposed to the Python package — the equivalent Python import
-  raises `ModuleNotFoundError`, there is no `pyblastradius.api` module
-- even on the Rust side, the actual HTTP calls are commented out; every
-  method returns `Ok(())` (or a hardcoded fake incident id) without sending
-  anything
+```python
+from pyblastradius import SlackIntegration, PagerDutyIntegration
+```
 
-This is tracked as a known gap, not a working feature. If you need alerting
-today, call your chat or incident-management provider's API directly with
-the analysis results from `BlastRadiusAnalyzer`/`Simulator`.
+They are blocking calls. The tests use a local stand-in server, not Slack or PagerDuty.
 
 ## Performance
 
@@ -377,7 +370,8 @@ run) rather than a rigorous end-to-end benchmark.
 | Phase 6 | REST API Server | Complete | FastAPI endpoints + OpenAPI, real API-key auth, explicit CORS allowlist |
 | v0.2.0 | Working Rust-Python bindings | Shipped | `pyblastradius._core` extension module, real end-to-end analysis, first-ever working `import pyblastradius`; discovery engines still not implemented (see Platform Support) |
 | v0.3.0 | Real Terraform discovery | Shipped | `TerraformDiscoverer` parses real `.tf` files via `hcl-rs` and derives real dependency edges (see Features); other discoverers still stubs |
-| v0.4.0 | Real Kubernetes + OTLP discovery | Shipped | `KubernetesDiscoverer`/`OtelDiscoverer` wired to the real Rust parsers the same way Terraform was in v0.3.0 (see Features); Airflow still a stub |
+| v0.4.0 | Real Kubernetes + OTLP discovery | Shipped | `KubernetesDiscoverer`/`OtelDiscoverer` wired to the real Rust parsers the same way Terraform was in v0.3.0 (see Features); Airflow followed later |
+| v0.5.0 | Family tool outputs, Airflow | Shipped | `scan` reads the other tools' files; `AirflowDiscoverer` parses DAG files on disk |
 | v1.0.0 | "Enterprise Edition" | Not started | No committed date — see Roadmap below for the concrete gaps this would require closing first |
 
 ## What is tested
@@ -412,8 +406,7 @@ with file:line specifics** — this section is a summary, not the full picture:
   stubs — but two of its four methods, `detect_from_query_logs` and `detect_from_config`, are
   explicit MVP stubs that always return empty (see their own doc comments). `AnomalyDetector`
   always returns empty results.
-- `OtelCollectorClient` and `StatGuardianClient` return empty/hardcoded placeholder data, not
-  live results.
+- `OtelCollectorClient` and `StatGuardianClient` raise `NotImplementedError`.
 - The GraphQL query-string builder in the Rust crate is not served anywhere; there is no
   GraphQL endpoint.
 - The chat/incident-management integration structs in the Rust crate build correct payloads
@@ -483,7 +476,7 @@ than trusting either this note or the badge at the top of this file in isolation
 ## Known issues and deferred work
 
 **Blocked / failed:**
-- Airflow discovery (currently empty); narrow PR-impact workflow.
+- Narrow PR-impact workflow.
 
 **Rejected / deferred:**
 - Service-catalog/incident-management parity.
@@ -556,7 +549,7 @@ If you use PyBlastRadius in your research or production systems, please cite:
 
 Earlier versions of this section described a Q4 2026 "v0.1 public MVP
 release" and a Q1 2027 "v1.0 enterprise release" — both stale: v0.1 is
-long past (the repo is at v0.3.0 with real Rust-backed analysis and real
+long past (the repo is at v0.5.0 with real Rust-backed analysis and real
 Terraform discovery already shipped, per Project Status above), and no
 enterprise release is scheduled. This rewrite replaces calendar-committed
 phases with the concrete gaps that are actually next, grounded in the
@@ -574,10 +567,7 @@ Known Issues / Platform Support sections above.
   (`detect_from_query_logs`, `detect_from_config`) — either implement
   them for real or remove them from the public surface so the class
   doesn't imply four working detection methods when two are real.
-- [ ] Wire the already-correct chat/incident-management webhook payloads
-  in `src/api/integrations.rs` to actually send HTTP (currently
-  commented out) and expose that module to Python — right now it's
-  not reachable from `pyblastradius` at all.
+- [x] Chat and incident-management webhooks send real HTTP and are usable from Python.
 
 ### Medium-term (dependent on the near-term items above, not scheduled)
 - [ ] `AnomalyDetector` — currently always returns empty results; needs a
@@ -586,9 +576,8 @@ Known Issues / Platform Support sections above.
 - [ ] A served GraphQL endpoint — `src/api/graphql.rs` has a query-string
   builder but nothing executes it today; decide whether to build a
   server around it or drop it rather than leave it half-built.
-- [ ] Airflow discovery — no real Rust-level parsing exists for this one
-  yet (unlike Kubernetes/OTLP above), so this one genuinely needs building
-  from scratch.
+- [x] Airflow discovery: `src/discovery/airflow.rs` parses DAG files on disk. There is no
+  client for a running Airflow.
 
 ### Directional ideas (not scheduled, not committed to)
 Multi-region cascade analysis, autonomous remediation recommendations,
